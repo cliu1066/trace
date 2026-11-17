@@ -64,26 +64,28 @@ struct SgwParams {
   double lumFloor = 0.0;  // added to local mean before dividing (keeps dark noise from exploding)
 };
 
-class ModifiedCSNR final : public VisibilityMetric {
+class ModifiedCSNR : public VisibilityMetric {
  public:
   explicit ModifiedCSNR(SgwParams p = {}, RegionParams r = {});
   std::string name() const override { return "modified_csnr"; }
 
   // Per-pixel SGW Weber edge contrast of a CV_32F [0,1] image (for display/debug).
-  cv::Mat contrastMap(const cv::Mat& grayF) const;
+  // Virtual so a GPU backend (ModifiedCSNRCuda) can replace the heavy part; everything else
+  // (region statistics, score curve) stays shared.
+  virtual cv::Mat contrastMap(const cv::Mat& grayF) const;
 
  protected:
   VisResult evaluate(const cv::Mat& roi, const Regions& r) const override;
   double toScore(double v) const override;
   int padding() const override { return 3 * radius_; }
 
- private:
+ protected:
   struct Kernel {
     cv::Mat k;  // CV_32F, unit response to a unit step
     double sd;  // envelope s.d. in px
   };
   SgwParams p_;
-  std::vector<Kernel> bank_;
+  std::vector<Kernel> bank_;  // for each omega, `orientations` kernels, in that order
   int radius_ = 0;
 };
 

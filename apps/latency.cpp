@@ -20,9 +20,10 @@
 // (controller converged).
 //
 // Usage: latency [--images DIR] [--boxes CSV] [--repeat N] [--warmup N] [--hz F]
-//                [--frame WxH] [--budget MS] [--max-scenes N] [--threads N] [--csv FILE]
+//                [--frame WxH] [--budget MS] [--max-scenes N] [--threads N] [--gpu] [--csv FILE]
 //   defaults: images/people images/boxes.csv, 30 frames per scene, 60 warm-up frames,
 //             30 Hz pacing (--hz 0 = back to back), 20 ms budget, frames as they are
+//   --gpu computes the contrast map on the CUDA GPU (needs a build with -DTRACE_CUDA=ON).
 //   --frame 1440x1080 pads each image (mirror border) to the camera's frame size so the
 //   whole-frame CLAHE costs what it will on the camera. Boxes keep their pixel size, so the
 //   metric cost still reflects the box sizes in the boxes file.
@@ -35,6 +36,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -47,6 +49,9 @@
 #include "adaptive_clahe.hpp"
 #include "common.hpp"
 #include "visibility.hpp"
+#ifdef TRACE_HAVE_CUDA
+#include "cuda_csnr.hpp"
+#endif
 
 namespace fs = std::filesystem;
 using namespace trace;
@@ -156,6 +161,7 @@ static std::vector<Scene> loadScenes(const std::string& imageDir, const std::str
 int main(int argc, char** argv) {
   std::string imageDir = "images/people", boxesCsv = "images/boxes.csv", csvOut;
   int repeat = 30, warmup = 60, fw = 0, fh = 0, threads = -1;
+  bool useGpu = false;
   double hz = 30.0, budget = 20.0;
   size_t maxScenes = static_cast<size_t>(-1);
 
@@ -177,6 +183,7 @@ int main(int argc, char** argv) {
     else if (a == "--max-scenes") maxScenes = static_cast<size_t>(std::atoi(next("--max-scenes")));
     else if (a == "--threads") threads = std::atoi(next("--threads"));
     else if (a == "--csv") csvOut = next("--csv");
+    else if (a == "--gpu") useGpu = true;
     else if (a == "--frame") {
       if (std::sscanf(next("--frame"), "%dx%d", &fw, &fh) != 2) {
         std::cerr << "--frame expects WxH, e.g. 1440x1080\n";
@@ -202,7 +209,23 @@ int main(int argc, char** argv) {
     return 1;
   }
 
-  ModifiedCSNR metric;
+  std::unique_ptr<ModifiedCSNR> metricPtr;
+  if (useGpu) {
+#ifdef TRACE_HAVE_CUDA
+    try {
+      metricPtr = std::make_unique<ModifiedCSNRCuda>();
+    } catch (const std::exception& e) {
+      std::cerr << "GPU backend failed: " << e.what() << "\n";
+      return 1;
+    }
+#else
+    std::cerr << "this build has no CUDA backend; reconfigure with -DTRACE_CUDA=ON\n";
+    return 1;
+#endif
+  } else {
+    metricPtr = std::make_unique<ModifiedCSNR>();
+  }
+  const ModifiedCSNR& metric = *metricPtr;
   AdaptiveParams ap;  // region = whole frame
   AdaptiveClahe ac(metric, ap);
   cv::Mat out;
@@ -276,7 +299,7 @@ int main(int argc, char** argv) {
     return v[v.size() / 2];
   };
   std::printf("enhancement: CLAHE, whole frame | metric: %s | median box %.0fx%.0f px, metric window %.0f kpx\n\n",
-              metric.name().c_str(), median(bw), median(bh), median(wk));
+              (metric.name() + (useGpu ? " (GPU contrast map)" : " (CPU)")).c_str(), median(bw), median(bh), median(wk));
   std::printf("%-26s %8s %8s %8s %8s %8s   (ms)\n", "stage", "mean", "p50", "p95", "p99", "max");
   printRow("initial visibility", summarize(vPre));
   printRow("contrast enhancement", summarize(vEnh));
