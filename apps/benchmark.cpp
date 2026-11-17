@@ -1,10 +1,11 @@
-// Benchmark: run every enhancement method on every target in a folder of images,
-// score each result with every visibility metric, and rank the methods.
+// Benchmark: run original / fixed CLAHE / adaptive CLAHE on every target in a folder of
+// images, score each result with the modified CSNR visibility metric, and rank the methods.
 //
 // Input : IMAGE_DIR with images + BOXES_CSV ("filename,x,y,w,h" per row; one row
 //         per target, several rows per image allowed; '#' lines are comments).
-// Each method enhances a window around the target (box + background ring, see
-// VisibilityMetric::analysisRect) unless ENHANCE_WINDOW is false.
+// REGION (see main) chooses what each method enhances: the whole frame (default,
+// the deployed configuration) or a window around the target (box + background ring,
+// see VisibilityMetric::analysisRect).
 //
 // Control check: for every target, the same pipeline is also run on an empty
 // box of the same size elsewhere in the frame. A method's "control" column is
@@ -15,10 +16,8 @@
 //         OUT_DIR/summary.csv  one row per method
 //         OUT_DIR/montages/    side-by-side crops per target (if SAVE_MONTAGES)
 //
-// Ranking: for each target and metric, methods are ranked 1 = best (ties share
-// the average rank); a method's overall rank is its mean rank over all targets
-// and metrics. Metrics use different units, so raw values are never averaged
-// across metrics.
+// Ranking: for each target, methods are ranked 1 = best (ties share the average rank).
+// "+10%": share of targets whose 0-100 score reaches 110% of the original's.
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
@@ -69,7 +68,7 @@ static std::vector<Target> readBoxes(const std::string& path) {
     std::stringstream ss(line);
     std::string tok;
     while (std::getline(ss, tok, ',')) f.push_back(trim(tok));
-    if (f.size() != 5) continue;
+    if (f.size() < 5) continue;  // extra columns (e.g. visibility, pose) are ignored
     try {
       out.push_back({f[0], cv::Rect(std::stoi(f[1]), std::stoi(f[2]), std::stoi(f[3]), std::stoi(f[4]))});
     } catch (const std::exception&) {  // header row
@@ -143,60 +142,38 @@ static cv::Mat montage(const std::vector<std::pair<std::string, cv::Mat>>& outs,
 }
 
 // ---------------------------------------------------------------------------
-int main() {
+int main(int argc, char** argv) {
+  // Usage: benchmark [image_dir [boxes_csv [out_dir]]]   (defaults = the ExDark set)
+  // e.g.   benchmark images/forestpersons images/boxes_forestpersons.csv results_forestpersons
   // ------------------------------ settings ------------------------------ //
-  const std::string IMAGE_DIR = "images/people";              // folder with the test images
-  const std::string BOXES_CSV = "images/boxes.csv";    // filename,x,y,w,h
-  const std::string OUT_DIR = "results";
+  const std::string IMAGE_DIR = argc > 1 ? argv[1] : "images/people";           // folder with the test images
+  const std::string BOXES_CSV = argc > 2 ? argv[2] : "images/boxes.csv";        // filename,x,y,w,h
+  const std::string OUT_DIR = argc > 3 ? argv[3] : "results";
   const bool SAVE_MONTAGES = true;
 
-  const bool ENHANCE_WINDOW = true;  // false = box only (scores become meaningless, see enhance.hpp)
+  // Frame = enhance the whole frame (deployed configuration). Window = box + background ring only.
+  const EnhanceRegion REGION = EnhanceRegion::Frame;
   const bool CONTROL_CHECK = true;   // also score an empty box per target
   const int FEATHER = 16;            // px of blend outside the enhanced region
   const int CONTEXT = 16;            // extra px of context given to each enhancer
   // ---------------------------------------------------------------------- //
 
-  // Metrics (the first one is also what the adaptive methods optimize).
+  // Metric: modified CSNR (also what the adaptive method optimizes).
   std::vector<std::unique_ptr<VisibilityMetric>> metrics;
   metrics.push_back(std::make_unique<ModifiedCSNR>());
-  metrics.push_back(std::make_unique<WeberContrast>());
-  metrics.push_back(std::make_unique<MichelsonContrast>());
-  metrics.push_back(std::make_unique<RmsContrast>());
   const VisibilityMetric& tuneMetric = *metrics[0];
 
   AdaptiveParams ap;
   ap.feather = FEATHER;
   ap.context = CONTEXT;
-  ap.warmStart = false;  // every target is a different scene
-  ap.enhanceWindow = ENHANCE_WINDOW;
+  ap.region = REGION;
 
-  GuidedParams detailBoost;                 // guided filter as a detail enhancer
-  detailBoost.detailGain = 2.0;
-  GuidedParams baseOnly;                    // guided filter as base/detail split
-  baseOnly.detailGain = 1.0;
-  GuidedParams wgifBoost = detailBoost;
-  wgifBoost.mode = GuidedMode::WGIF;
-
-  // Methods to compare. Add/remove lines here.
+  // Methods to compare (methods[0] must be "original": it is the reference for the
+  // "improved" counts).
   std::vector<Method> methods;
   methods.push_back({"original", std::make_unique<NoEnhance>()});
   methods.push_back({"fixed_clahe", std::make_unique<FixedClahe>(2.0, 8)});
-  methods.push_back({"agcwd", std::make_unique<Agcwd>()});
-  methods.push_back({"msr", std::make_unique<MultiScaleRetinex>()});
-  methods.push_back({"wgif_detail", std::make_unique<GuidedFilterEnhancer>(wgifBoost)});
-  methods.push_back({"gdgif_detail", std::make_unique<GuidedFilterEnhancer>(detailBoost)});
-  methods.push_back({"agcwd+clahe", makePipeline(std::make_unique<Agcwd>(), std::make_unique<FixedClahe>(2.0, 8))});
-  methods.push_back({"msr+clahe", makePipeline(std::make_unique<MultiScaleRetinex>(), std::make_unique<FixedClahe>(1.5, 8))});
-  methods.push_back({"gdgif_base+clahe", std::make_unique<GuidedFilterEnhancer>(baseOnly, std::make_unique<FixedClahe>(2.0, 8))});
   methods.push_back({"adaptive_clahe", std::make_unique<AdaptiveClahe>(tuneMetric, ap)});
-  methods.push_back({"adaptive_agcwd+clahe",
-                     std::make_unique<AdaptiveClahe>(tuneMetric, ap, [](double c, int t) -> std::unique_ptr<Enhancer> {
-                       return makePipeline(std::make_unique<Agcwd>(), std::make_unique<FixedClahe>(c, t));
-                     }, "adaptive_agcwd+clahe")});
-  methods.push_back({"adaptive_gdgif_base+clahe",
-                     std::make_unique<AdaptiveClahe>(tuneMetric, ap, [baseOnly](double c, int t) -> std::unique_ptr<Enhancer> {
-                       return std::make_unique<GuidedFilterEnhancer>(baseOnly, std::make_unique<FixedClahe>(c, t));
-                     }, "adaptive_gdgif_base+clahe")});
 
   // ---------------------------------------------------------------------- //
   std::vector<Target> targets;
@@ -213,7 +190,9 @@ int main() {
   fs::create_directories(OUT_DIR);
   if (SAVE_MONTAGES) fs::create_directories(fs::path(OUT_DIR) / "montages");
 
+  const double TARGET_GAIN = 1.10;  // requirement: score >= 1.10 x original (0-100 score)
   const size_t M = methods.size(), K = metrics.size();
+  std::vector<int> reach10(M, 0);
   std::vector<std::vector<double>> rankSum(M, std::vector<double>(K, 0.0));
   std::vector<std::vector<double>> scoreSum(M, std::vector<double>(K, 0.0));
   std::vector<std::vector<int>> improved(M, std::vector<int>(K, 0));
@@ -237,7 +216,17 @@ int main() {
       continue;
     }
 
-    auto regionFor = [&](const cv::Rect& b) { return ENHANCE_WINDOW ? tuneMetric.analysisRect(gray.size(), b) : b; };
+    // Apply an enhancer per REGION. For Window/Box the result is blended back into the frame.
+    auto enhance = [&](Enhancer& e, const cv::Rect& b) {
+      cv::Mat o;
+      if (REGION == EnhanceRegion::Frame) {
+        e.apply(gray, o);
+      } else {
+        const cv::Rect r = REGION == EnhanceRegion::Window ? tuneMetric.analysisRect(gray.size(), b) : b;
+        o = RoiEnhancer(e, FEATHER, CONTEXT).process(gray, r);
+      }
+      return o;
+    };
     cv::Rect ctrl;
     const bool haveCtrl = CONTROL_CHECK && controlBox(tuneMetric, gray.size(), box, ctrl);
     const double ctrl0 = haveCtrl ? tuneMetric.compute(gray, ctrl).value : 0.0;
@@ -249,7 +238,7 @@ int main() {
       if (auto* a = dynamic_cast<AdaptiveClahe*>(&e)) a->reset();
       const auto t0 = std::chrono::steady_clock::now();
       e.prepare(gray, box);
-      cv::Mat out = RoiEnhancer(e, FEATHER, CONTEXT).process(gray, regionFor(box));
+      cv::Mat out = enhance(e, box);
       const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
       msSum[m] += ms;
       msMax[m] = std::max(msMax[m], ms);
@@ -262,7 +251,7 @@ int main() {
       if (haveCtrl) {  // same pipeline on an empty box (adaptive methods re-tune on it)
         if (auto* a = dynamic_cast<AdaptiveClahe*>(&e)) a->reset();
         e.prepare(gray, ctrl);
-        cv::Mat oc = RoiEnhancer(e, FEATHER, CONTEXT).process(gray, regionFor(ctrl));
+        cv::Mat oc = enhance(e, ctrl);
         ctrlSum[m] += tuneMetric.compute(oc, ctrl).value - ctrl0;
       }
       for (size_t k = 0; k < K; ++k) {
@@ -285,6 +274,7 @@ int main() {
         improved[m][k] += val[m][k] > val[0][k] ? 1 : 0;  // methods[0] is "original"
       }
     }
+    for (size_t m = 0; m < M; ++m) reach10[m] += sc[m][0] >= TARGET_GAIN * sc[0][0] ? 1 : 0;  // score of metric 0
     if (SAVE_MONTAGES) {
       std::string stem = fs::path(tg.file).stem().string() + "_" + std::to_string(box.x) + "_" + std::to_string(box.y);
       cv::imwrite((fs::path(OUT_DIR) / "montages" / (stem + ".png")).string(),
@@ -309,16 +299,17 @@ int main() {
   for (auto& mt : metrics) sum << ",rank_" << mt->name();
   for (auto& mt : metrics) sum << ",score_" << mt->name();
   for (auto& mt : metrics) sum << ",improved_frac_" << mt->name();
-  sum << ",control_delta_" << tuneMetric.name() << ",mean_ms,max_ms\n";
+  sum << ",frac_score_ge_110pct_of_original,control_delta_" << tuneMetric.name() << ",mean_ms,max_ms\n";
 
-  std::printf("\n%d targets, %zu methods, %zu metrics (adaptive methods optimize %s)\n\n", nDone, M, K,
+  std::printf("\n%d targets, %zu methods, enhancing the %s (adaptive method optimizes %s)\n\n", nDone, M,
+              REGION == EnhanceRegion::Frame ? "whole frame" : REGION == EnhanceRegion::Window ? "box + ring window" : "box only",
               tuneMetric.name().c_str());
   std::printf("%-27s %6s |", "method (best first)", "rank");
   for (auto& mt : metrics) std::printf(" %13s", mt->name().c_str());
-  std::printf(" | %8s | %8s %8s\n", "control", "mean ms", "max ms");
+  std::printf(" | %7s | %8s | %8s %8s\n", "+10%", "control", "mean ms", "max ms");
   std::printf("%-27s %6s |", "", "");
   for (size_t k = 0; k < K; ++k) std::printf(" %13s", "rank / score");
-  std::printf(" | %8s |\n", "(~0 ok)");
+  std::printf(" | %7s | %8s |\n", "(targets)", "(~0 ok)");
   for (size_t m : order) {
     std::printf("%-27s %6.2f |", methods[m].label.c_str(), overall(m));
     sum << methods[m].label << ',' << overall(m);
@@ -329,10 +320,11 @@ int main() {
     for (size_t k = 0; k < K; ++k) sum << ',' << scoreSum[m][k] / nDone;
     for (size_t k = 0; k < K; ++k) sum << ',' << double(improved[m][k]) / nDone;
     const double cd = nCtrl ? ctrlSum[m] / nCtrl : 0.0;
-    std::printf(" | %+8.2f | %8.1f %8.1f\n", cd, msSum[m] / nDone, msMax[m]);
-    sum << ',' << cd << ',' << msSum[m] / nDone << ',' << msMax[m] << '\n';
+    std::printf(" | %6.1f%% | %+8.2f | %8.1f %8.1f\n", 100.0 * reach10[m] / nDone, cd, msSum[m] / nDone, msMax[m]);
+    sum << ',' << double(reach10[m]) / nDone << ',' << cd << ',' << msSum[m] / nDone << ',' << msMax[m] << '\n';
   }
-  std::printf("\ncontrol = mean change in %s on an empty box (%d of %d targets had room for one)\n",
+  std::printf("\n+10%% = share of targets whose 0-100 score is >= %.0f%% of the original's (requirement)\n", 100 * TARGET_GAIN);
+  std::printf("control = mean change in %s on an empty box (%d of %d targets had room for one)\n",
               tuneMetric.name().c_str(), nCtrl, nDone);
   std::printf("results: %s/results.csv, %s/summary.csv\n", OUT_DIR.c_str(), OUT_DIR.c_str());
   return 0;

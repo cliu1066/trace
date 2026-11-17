@@ -2,118 +2,199 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "common.hpp"
 
 namespace trace {
 
-std::unique_ptr<Enhancer> AdaptiveClahe::plainClahe(double clip, int tile) {
-  return std::make_unique<FixedClahe>(clip, tile);
+AdaptiveClahe::AdaptiveClahe(const VisibilityMetric& metric, AdaptiveParams p, std::string label)
+    : metric_(metric), p_(std::move(p)), label_(std::move(label)), clahe_(p_.clipInit, p_.tileInit) {
+  if (std::find(p_.tiles.begin(), p_.tiles.end(), p_.tileInit) == p_.tiles.end()) p_.tiles.push_back(p_.tileInit);
+  std::sort(p_.tiles.begin(), p_.tiles.end());
+  reset();
 }
 
-AdaptiveClahe::AdaptiveClahe(const VisibilityMetric& metric, AdaptiveParams p, Builder builder,
-                             std::string label)
-    : metric_(metric), p_(std::move(p)), builder_(std::move(builder)), label_(std::move(label)) {
-  best_ = builder_(clip_, tile_);
+void AdaptiveClahe::reset() {
+  phase_ = Phase::Clip;
+  haveBest_ = false;
+  step_ = p_.step;
+  dir_ = +1;
+  clipFails_ = 0;
+  tileTry_ = 0;
+  bestClip_ = p_.clipInit;
+  bestTile_ = p_.tileInit;
+  bestObs_ = Observation{};
+  bestObj_ = 0;
+  iters_ = 0;
+  setCurrent(p_.clipInit, p_.tileInit);
 }
 
-AdaptiveClahe::Eval AdaptiveClahe::evaluate(const cv::Mat& frame8, const cv::Rect& box, double n0,
-                                            double clip, int tile) {
-  const auto key = std::make_pair(std::lround(clip * 1000), tile);
-  auto it = cache_.find(key);
-  if (it != cache_.end()) return it->second;
+bool AdaptiveClahe::feasible() const {
+  return bestObs_.noiseGain <= p_.maxNoiseGain && bestObs_.satFraction <= p_.maxSat;
+}
 
-  auto e = builder_(clip, tile);
-  const cv::Rect region = p_.enhanceWindow ? metric_.analysisRect(frame8.size(), box) : box;
-  cv::Mat out = RoiEnhancer(*e, p_.feather, p_.context).process(frame8, region);
-  const double value = metric_.compute(out, box).value;
-  cv::Mat o = out(box);
-  const double gain = noiseSigma(o) / n0;
-  const double sat = (cv::countNonZero(o <= 1) + cv::countNonZero(o >= 254)) / double(o.total());
-  const double pen = 10.0 * std::max(0.0, gain - p_.maxNoiseGain) + 100.0 * std::max(0.0, sat - p_.maxSat);
-  Eval ev{value - pen, value, gain, sat};
-  cache_.emplace(key, ev);
-  return ev;
+void AdaptiveClahe::setCurrent(double clip, int tile) {
+  clip_ = clip;
+  tile_ = tile;
+  clahe_.setParams(clip, tile);
+}
+
+double AdaptiveClahe::objective(const Observation& o) const {
+  return o.value - 10.0 * std::max(0.0, o.noiseGain - p_.maxNoiseGain) -
+         100.0 * std::max(0.0, o.satFraction - p_.maxSat);
+}
+
+void AdaptiveClahe::enhanceFrame(const cv::Mat& f8, const cv::Rect& box, cv::Mat& out) {
+  if (p_.region == EnhanceRegion::Frame) {
+    clahe_.apply(f8, out);
+    return;
+  }
+  const cv::Rect region = p_.region == EnhanceRegion::Window ? metric_.analysisRect(f8.size(), box) : box;
+  out = RoiEnhancer(clahe_, p_.feather, p_.context).process(f8, region);
+}
+
+Observation AdaptiveClahe::makeObservation(const cv::Mat& f8, const cv::Mat& enhanced, const cv::Rect& box) const {
+  Observation o;
+  o.clip = clip_;
+  o.tile = tile_;
+  const VisResult r = metric_.compute(enhanced, box);
+  o.value = r.value;
+  o.score = r.score;
+  const double n0 = std::max(noiseSigma(f8(box)), 1e-4);
+  const cv::Mat ob = enhanced(box);
+  o.noiseGain = noiseSigma(ob) / n0;
+  o.satFraction = (cv::countNonZero(ob <= 1) + cv::countNonZero(ob >= 254)) / static_cast<double>(ob.total());
+  return o;
+}
+
+Observation AdaptiveClahe::step(const cv::Mat& frame, const cv::Rect& boxIn, cv::Mat& out) {
+  cv::Mat f8 = toGray8(frame);
+  const cv::Rect box = clipRect(boxIn, f8.size());
+  if (box.width < 3 || box.height < 3) {  // nothing to score: pass the frame through
+    out = f8.clone();
+    return Observation{};
+  }
+  enhanceFrame(f8, box, out);
+  Observation o = makeObservation(f8, out, box);
+  observe(o);
+  return o;
 }
 
 void AdaptiveClahe::prepare(const cv::Mat& frame, const cv::Rect& boxIn) {
   cv::Mat f8 = toGray8(frame);
   const cv::Rect box = clipRect(boxIn, f8.size());
   if (box.width < 3 || box.height < 3) return;
-  cache_.clear();
-  const double n0 = std::max(noiseSigma(f8(box)), 1e-4);
-  const double lo = std::log(p_.clipMin), hi = std::log(p_.clipMax);
-
-  // ---- candidate grid: full search, or a narrow one around the last result
-  std::vector<int> tiles = p_.tiles;
-  std::vector<double> grid;
-  if (p_.warmStart && hasLast_) {
-    std::vector<int> ts = p_.tiles;
-    if (std::find(ts.begin(), ts.end(), tile_) == ts.end()) ts.push_back(tile_);
-    std::sort(ts.begin(), ts.end());
-    auto i = std::find(ts.begin(), ts.end(), tile_) - ts.begin();
-    tiles.assign(ts.begin() + std::max<long>(i - 1, 0), ts.begin() + std::min<long>(i + 2, ts.size()));
-    for (int k = 0; k < 5; ++k)
-      grid.push_back(std::clamp(std::log(clip_) - 0.7 + 0.35 * k, lo, hi));
-  } else {
-    for (int k = 0; k < p_.nCoarse; ++k) grid.push_back(lo + (hi - lo) * k / (p_.nCoarse - 1));
+  for (int i = 0; i < p_.iterations; ++i) {
+    enhanceFrame(f8, box, tmp_);
+    observe(makeObservation(f8, tmp_, box));
   }
-
-  // ---- coarse scan
-  for (int t : tiles)
-    for (double lc : grid) evaluate(f8, box, n0, std::exp(lc), t);
-
-  // ---- golden-section refinement (log clip) around the best two cells
-  const double step = grid.size() > 1 ? grid[1] - grid[0] : 0.35;
-  std::vector<std::pair<std::pair<long, int>, Eval>> ranked(cache_.begin(), cache_.end());
-  std::sort(ranked.begin(), ranked.end(),
-            [](const auto& a, const auto& b) { return a.second.objective > b.second.objective; });
-  const double g = (std::sqrt(5.0) - 1) / 2;
-  for (size_t r = 0; r < std::min<size_t>(2, ranked.size()); ++r) {
-    const int t = ranked[r].first.second;
-    const double c0 = std::log(ranked[r].first.first / 1000.0);
-    double a = std::max(c0 - step, lo), b = std::min(c0 + step, hi);
-    double c = b - g * (b - a), d = a + g * (b - a);
-    double fc = evaluate(f8, box, n0, std::exp(c), t).objective;
-    double fd = evaluate(f8, box, n0, std::exp(d), t).objective;
-    for (int k = 0; k < p_.nGolden; ++k) {
-      if (fc > fd) {
-        b = d; d = c; fd = fc;
-        c = b - g * (b - a);
-        fc = evaluate(f8, box, n0, std::exp(c), t).objective;
-      } else {
-        a = c; c = d; fc = fd;
-        d = a + g * (b - a);
-        fd = evaluate(f8, box, n0, std::exp(d), t).objective;
-      }
-    }
-  }
-
-  // ---- selection: smallest clip among feasible settings near the best
-  std::vector<std::pair<std::pair<long, int>, Eval>> pool;
-  for (const auto& kv : cache_)
-    if (kv.second.gain <= p_.maxNoiseGain && kv.second.sat <= p_.maxSat) pool.push_back(kv);
-  feasible_ = !pool.empty();
-  if (!feasible_) pool.assign(cache_.begin(), cache_.end());
-  auto score = [&](const Eval& e) { return feasible_ ? e.value : e.objective; };
-  double best = -1e300;
-  for (const auto& kv : pool) best = std::max(best, score(kv.second));
-  const std::pair<std::pair<long, int>, Eval>* pick = nullptr;
-  for (const auto& kv : pool)
-    if (score(kv.second) >= best - p_.tol &&
-        (!pick || kv.first.first < pick->first.first ||
-         (kv.first.first == pick->first.first && score(kv.second) > score(pick->second))))
-      pick = &kv;
-
-  clip_ = pick->first.first / 1000.0;
-  tile_ = pick->first.second;
-  value_ = pick->second.value;
-  gain_ = pick->second.gain;
-  evals_ = static_cast<int>(cache_.size());
-  hasLast_ = true;
-  best_ = builder_(clip_, tile_);
+  // Budget used up: leave the best setting applied (a trial may still be pending).
+  setCurrent(bestClip_, bestTile_);
 }
 
-void AdaptiveClahe::apply(const cv::Mat& src, cv::Mat& dst) { best_->apply(src, dst); }
+void AdaptiveClahe::apply(const cv::Mat& src, cv::Mat& dst) { clahe_.apply(src, dst); }
+
+// ---- the controller ------------------------------------------------------ //
+void AdaptiveClahe::observe(const Observation& o) {
+  ++iters_;
+  const double obj = objective(o);
+
+  if (!haveBest_) {  // first frame: the starting setting is the reference
+    haveBest_ = true;
+    bestObj_ = obj;
+    bestObs_ = o;
+    bestClip_ = clip_;
+    bestTile_ = tile_;
+    startClipSearch();
+    return;
+  }
+
+  if (phase_ == Phase::Hold) {
+    if (obj > bestObj_) {
+      bestObj_ = obj;
+      bestObs_ = o;
+    } else if (obj < bestObj_ - p_.retriggerDrop) {  // scene changed: search again from here
+      bestObj_ = obj;
+      bestObs_ = o;
+      startClipSearch();
+    }
+    return;
+  }
+
+  if (obj > bestObj_ + p_.minGain) {  // trial beat the best: accept
+    bestObj_ = obj;
+    bestObs_ = o;
+    bestClip_ = clip_;
+    bestTile_ = tile_;
+    if (phase_ == Phase::Tile) {
+      startClipSearch();  // new tile grid: re-tune the clip for it
+    } else {
+      clipFails_ = 0;
+      proposeClip();  // keep going in the same direction
+    }
+    return;
+  }
+
+  setCurrent(bestClip_, bestTile_);  // trial did not help: back to the best setting
+  if (phase_ == Phase::Clip) {
+    if (++clipFails_ == 1) {
+      dir_ = -dir_;  // try the other direction
+    } else {
+      step_ *= 0.5;  // both directions failed at this step: refine
+      clipFails_ = 0;
+    }
+    proposeClip();
+  } else {
+    proposeTile();
+  }
+}
+
+void AdaptiveClahe::startClipSearch() {
+  phase_ = Phase::Clip;
+  step_ = p_.step;
+  dir_ = +1;
+  clipFails_ = 0;
+  tileTry_ = 0;
+  proposeClip();
+}
+
+void AdaptiveClahe::proposeClip() {
+  for (;;) {
+    if (step_ < p_.stepMin) {  // clip settled: look at the tile grid
+      phase_ = Phase::Tile;
+      tileTry_ = 0;
+      proposeTile();
+      return;
+    }
+    const double c = std::clamp(bestClip_ * std::exp(dir_ * step_), p_.clipMin, p_.clipMax);
+    if (std::abs(std::log(c / bestClip_)) > 1e-3) {
+      setCurrent(c, bestTile_);
+      return;
+    }
+    // Pinned against clipMin/clipMax: this direction is a dead end, no frame needed to know.
+    if (++clipFails_ == 1) {
+      dir_ = -dir_;
+    } else {
+      step_ *= 0.5;
+      clipFails_ = 0;
+    }
+  }
+}
+
+void AdaptiveClahe::proposeTile() {
+  const auto it = std::find(p_.tiles.begin(), p_.tiles.end(), bestTile_);
+  const long i = it - p_.tiles.begin();
+  while (tileTry_ < 2) {  // order: next larger grid, then next smaller
+    const long j = i + (tileTry_ == 0 ? 1 : -1);
+    ++tileTry_;
+    if (j >= 0 && j < static_cast<long>(p_.tiles.size())) {
+      setCurrent(bestClip_, p_.tiles[static_cast<size_t>(j)]);
+      return;
+    }
+  }
+  setCurrent(bestClip_, bestTile_);  // nothing left to try
+  phase_ = Phase::Hold;
+}
 
 }  // namespace trace

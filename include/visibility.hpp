@@ -47,50 +47,6 @@ class VisibilityMetric {
   RegionParams regions_;
 };
 
-// ---- simple luminance metrics ------------------------------------------- //
-// Score = 100 * v / (v + halfScore): halfScore is the value that maps to 50.
-class WeberContrast final : public VisibilityMetric {
- public:
-  explicit WeberContrast(double halfScore = 0.10, RegionParams r = {})
-      : VisibilityMetric(r), half_(halfScore) {}
-  std::string name() const override { return "weber"; }
-
- protected:
-  VisResult evaluate(const cv::Mat& roi, const Regions& r) const override;
-  double toScore(double v) const override { return 100.0 * v / (v + half_); }
-
- private:
-  double half_;
-};
-
-class MichelsonContrast final : public VisibilityMetric {
- public:
-  explicit MichelsonContrast(double halfScore = 0.05, RegionParams r = {})
-      : VisibilityMetric(r), half_(halfScore) {}
-  std::string name() const override { return "michelson"; }
-
- protected:
-  VisResult evaluate(const cv::Mat& roi, const Regions& r) const override;
-  double toScore(double v) const override { return 100.0 * v / (v + half_); }
-
- private:
-  double half_;
-};
-
-class RmsContrast final : public VisibilityMetric {
- public:
-  explicit RmsContrast(double halfScore = 0.10, RegionParams r = {})
-      : VisibilityMetric(r), half_(halfScore) {}
-  std::string name() const override { return "rms"; }
-
- protected:
-  VisResult evaluate(const cv::Mat& roi, const Regions& r) const override;
-  double toScore(double v) const override { return 100.0 * v / (v + half_); }
-
- private:
-  double half_;
-};
-
 // ---- modified CSNR with simplified Gabor wavelets ------------------------ //
 // c(p)  = max over scales/orientations |SGW * I| / local mean   (Weber edge contrast)
 // E_T, E_B = mean of the strongest q-fraction of c in target / background

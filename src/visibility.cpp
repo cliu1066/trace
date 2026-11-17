@@ -16,34 +16,6 @@ VisResult VisibilityMetric::compute(const cv::Mat& frame, const cv::Rect& box) c
   return res;
 }
 
-// ---- simple luminance metrics ------------------------------------------- //
-VisResult WeberContrast::evaluate(const cv::Mat& roi, const Regions& r) const {
-  VisResult res;
-  res.targetStat = cv::mean(roi, r.target)[0];
-  res.backgroundStat = cv::mean(roi, r.background)[0];
-  res.value = std::abs(res.targetStat - res.backgroundStat) / (res.backgroundStat + kEps);
-  return res;
-}
-
-VisResult MichelsonContrast::evaluate(const cv::Mat& roi, const Regions& r) const {
-  VisResult res;
-  res.targetStat = cv::mean(roi, r.target)[0];
-  res.backgroundStat = cv::mean(roi, r.background)[0];
-  res.value = std::abs(res.targetStat - res.backgroundStat) /
-              (res.targetStat + res.backgroundStat + kEps);
-  return res;
-}
-
-VisResult RmsContrast::evaluate(const cv::Mat& roi, const Regions& r) const {
-  VisResult res;
-  res.backgroundStat = cv::mean(roi, r.background)[0];
-  cv::Mat d = roi - res.backgroundStat;
-  cv::Mat d2 = d.mul(d);
-  res.targetStat = std::sqrt(cv::mean(d2, r.target)[0]);  // RMS deviation from mean_B
-  res.value = res.targetStat / (res.backgroundStat + kEps);
-  return res;
-}
-
 // ---- modified CSNR ------------------------------------------------------- //
 namespace {
 

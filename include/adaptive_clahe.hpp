@@ -1,30 +1,35 @@
 #pragma once
-// CLAHE whose clip limit and tile grid are tuned, per frame or every N frames,
-// to maximise a VisibilityMetric for the target box, subject to:
-//   noise gain  <= maxNoiseGain  (noise s.d. inside the enhanced box vs original)
-//   clipped px  <= maxSat        (fraction of box pixels at 0 or 255)
-// Without these limits the score keeps rising with clip limit until the image
-// saturates, so the search would always pick the largest clip.
+// Closed-loop adaptive CLAHE: no search. The clip limit and tile grid are nudged
+// by feedback from the post-enhancement visibility score.
 //
-// Search (not exhaustive): for each tile size, a coarse log-spaced scan of clip
-// limit, then golden-section refinement around the best two (tile, clip) pairs.
-// Among feasible settings within `tol` of the best score, the smallest clip wins.
+// One control iteration (one frame):
+//   1. enhance the frame with the CURRENT (clip, tile)
+//   2. score the enhanced frame (visibility metric on the target box)
+//   3. observe(): compare with the best score so far and pick the settings for the NEXT frame
 //
-// The builder decides what is tuned: by default a plain FixedClahe, but it can
-// return any chain that contains CLAHE, e.g. AGCWD -> CLAHE, or a guided-filter
-// base layer stretched by CLAHE.
+// The update rule is a hill climb (perturb and observe):
+//   * Clip phase : move log(clip) by `step` in the current direction. Better by at least
+//                  `minGain` -> accept and keep going. Not better -> go back to the best
+//                  setting and try the other direction; if both directions fail, halve `step`.
+//                  When `step` < `stepMin` the clip is settled.
+//   * Tile phase : try the neighbouring tile grids (next larger, next smaller). An accepted
+//                  one sends the controller back to the clip phase.
+//   * Hold       : keep the best setting. If the score later drops by more than `retriggerDrop`
+//                  (new scene, new lighting) the search restarts from the current setting.
 //
-// Usage:
+// Guards: a setting whose noise gain exceeds maxNoiseGain or whose clipped-pixel fraction
+// exceeds maxSat is penalised in the objective, so the loop never "wins" by saturating the
+// image or amplifying noise. Without them the score keeps rising with the clip limit.
+//
+// Live use (once per frame):
 //   trace::ModifiedCSNR metric;
 //   trace::AdaptiveClahe ac(metric);
-//   ac.prepare(frame, box);                       // tune (call every frame or every N frames)
-//   cv::Rect win = metric.analysisRect(frame.size(), box);
-//   cv::Mat out = trace::RoiEnhancer(ac).process(frame, win);
-#include <functional>
-#include <map>
-#include <memory>
+//   cv::Mat out;
+//   trace::Observation o = ac.step(frame, box, out);   // enhance + score + update for next frame
+//
+// Still-image use (benchmark): prepare(frame, box) runs `iterations` control iterations on the
+// same image and leaves the best setting selected for apply().
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "enhance.hpp"
@@ -32,57 +37,100 @@
 
 namespace trace {
 
+// Which part of the frame the enhancer is applied to.
+//   Frame  : the whole frame (what the display shows; the deployed configuration)
+//   Window : the target box plus its background ring, feathered back into the frame
+//   Box    : the target box only (scores are not meaningful: the ring is left untouched)
+enum class EnhanceRegion { Box, Window, Frame };
+
 struct AdaptiveParams {
-  std::vector<int> tiles{2, 4, 6, 8};
+  std::vector<int> tiles{2, 4, 6, 8};  // allowed tile grids (n x n), ascending
+  double clipInit = 2.0;               // start at the same setting as the fixed-CLAHE baseline
+  int tileInit = 8;
   double clipMin = 1.0, clipMax = 32.0;
-  int nCoarse = 6;  // clip values per tile in the coarse scan
-  int nGolden = 5;  // golden-section iterations per refinement
-  double tol = 0.05;
-  double maxNoiseGain = 3.0;
-  double maxSat = 0.01;
+  double step = 0.35;       // initial move in log(clip); 0.35 = x1.42 per move
+  double stepMin = 0.06;    // clip search settles below this step
+  double minGain = 0.02;    // objective must improve by this much (CSNR units) to accept a move
+  double retriggerDrop = 0.25;  // Hold: restart the search if the objective falls this far
+  int iterations = 20;      // prepare(): control iterations on a still image (= frames to converge live)
+  double maxNoiseGain = 3.0;    // noise s.d. inside the enhanced box vs original
+  double maxSat = 0.01;         // fraction of box pixels at 0 or 255
   int feather = 16, context = 16;  // must match the RoiEnhancer used for output
-  bool enhanceWindow = true;      // enhance box + background ring (false = box only; inflates scores)
-  bool warmStart = true;          // after the first tune, search near the last result only
+  EnhanceRegion region = EnhanceRegion::Frame;  // what to enhance; feather/context only matter for Window/Box
+};
+
+// What one iteration measured on the enhanced frame.
+struct Observation {
+  double value = 0;      // metric raw value (post-enhancement); the controller optimises this
+  double score = 0;      // same result on the 0-100 scale
+  double noiseGain = 1;  // noise s.d. in the box, enhanced / original
+  double satFraction = 0;
+  double clip = 0;       // setting that produced this observation
+  int tile = 0;
 };
 
 class AdaptiveClahe final : public Enhancer {
  public:
-  using Builder = std::function<std::unique_ptr<Enhancer>(double clip, int tile)>;
-  static std::unique_ptr<Enhancer> plainClahe(double clip, int tile);
+  enum class Phase { Clip, Tile, Hold };
 
-  AdaptiveClahe(const VisibilityMetric& metric, AdaptiveParams p = {}, Builder builder = plainClahe,
-                std::string label = "adaptive_clahe");
+  explicit AdaptiveClahe(const VisibilityMetric& metric, AdaptiveParams p = {},
+                         std::string label = "adaptive_clahe");
 
   std::string name() const override { return label_; }
-  void prepare(const cv::Mat& frame, const cv::Rect& box) override;  // runs the search
-  void apply(const cv::Mat& src, cv::Mat& dst) override;             // uses the tuned setting
   bool needsTarget() const override { return true; }
 
-  void reset() { hasLast_ = false; }  // forget warm-start state (new scene)
+  // Live loop: enhance the frame with the current setting, score it, update the setting for
+  // the next call. `out` is the full enhanced frame (CV_8UC1).
+  Observation step(const cv::Mat& frame, const cv::Rect& box, cv::Mat& out);
 
-  // Results of the last prepare()
+  // The three parts of step(), exposed so a pipeline can time them separately:
+  //   enhanceFrame(): apply the current setting (per p.region). f8 must be CV_8UC1.
+  //   makeObservation(): post-enhancement score + noise/saturation guards for the current setting.
+  //   observe(): update clip/tile for the next frame.
+  void enhanceFrame(const cv::Mat& f8, const cv::Rect& box, cv::Mat& out);
+  Observation makeObservation(const cv::Mat& f8, const cv::Mat& enhanced, const cv::Rect& box) const;
+
+  // Feed an observation measured elsewhere (e.g. by a pipeline that already scores every frame).
+  // `o` must come from the setting that is currently applied.
+  void observe(const Observation& o);
+
+  // Benchmark helper for a still image: runs p.iterations control iterations, then selects
+  // the best setting seen. Call reset() first when the scene is new.
+  void prepare(const cv::Mat& frame, const cv::Rect& box) override;
+  void apply(const cv::Mat& src, cv::Mat& dst) override;  // uses the current setting
+
+  void reset();  // forget everything (new scene); returns to clipInit / tileInit
+
   double clip() const { return clip_; }
   int tile() const { return tile_; }
-  double bestValue() const { return value_; }
-  double noiseGain() const { return gain_; }
-  int evaluations() const { return evals_; }
-  bool feasible() const { return feasible_; }
+  Phase phase() const { return phase_; }
+  double bestValue() const { return bestObs_.value; }
+  double noiseGain() const { return bestObs_.noiseGain; }
+  bool feasible() const;             // best setting meets both guards
+  int iterations() const { return iters_; }  // control iterations since reset()
 
  private:
-  struct Eval {
-    double objective, value, gain, sat;
-  };
-  Eval evaluate(const cv::Mat& frame8, const cv::Rect& box, double n0, double clip, int tile);
+  double objective(const Observation& o) const;
+  void setCurrent(double clip, int tile);
+  void proposeClip();  // choose the next clip trial (or fall through to the tile phase)
+  void proposeTile();  // choose the next tile trial (or fall through to Hold)
+  void startClipSearch();
 
   const VisibilityMetric& metric_;
   AdaptiveParams p_;
-  Builder builder_;
   std::string label_;
-  std::map<std::pair<long, int>, Eval> cache_;
-  std::unique_ptr<Enhancer> best_;
-  double clip_ = 2.0, value_ = 0, gain_ = 1;
-  int tile_ = 8, evals_ = 0;
-  bool feasible_ = true, hasLast_ = false;
+  FixedClahe clahe_;
+  cv::Mat tmp_;  // scratch for measure()
+
+  double clip_, bestClip_;  // clip_/tile_ = applied now, best* = best accepted
+  int tile_, bestTile_;
+  Phase phase_ = Phase::Clip;
+  bool haveBest_ = false;
+  double bestObj_ = 0, step_ = 0;
+  int dir_ = +1, clipFails_ = 0;  // consecutive rejected clip moves at this step
+  int tileTry_ = 0;               // 0: not tried, 1: tried +1, 2: tried both
+  Observation bestObs_;
+  int iters_ = 0;
 };
 
 }  // namespace trace

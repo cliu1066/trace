@@ -63,43 +63,13 @@ void Agcwd::apply(const cv::Mat& src, cv::Mat& dst) {
   if (inv) dst = 255 - dst;
 }
 
-// ---- Multi-scale retinex ------------------------------------------------- //
-namespace {
-// Large-sigma Gaussian via downsample -> blur -> upsample.
-cv::Mat fastBlur(const cv::Mat& f, double sigma) {
-  int s = std::max(1, static_cast<int>(sigma / 8));
-  cv::Mat out;
-  if (s == 1) {
-    cv::GaussianBlur(f, out, cv::Size(0, 0), sigma, 0, cv::BORDER_REFLECT);
-    return out;
-  }
-  cv::Mat small;
-  cv::resize(f, small, cv::Size(std::max(1, f.cols / s), std::max(1, f.rows / s)), 0, 0,
-             cv::INTER_AREA);
-  cv::GaussianBlur(small, small, cv::Size(0, 0), sigma / s, 0, cv::BORDER_REFLECT);
-  cv::resize(small, out, f.size(), 0, 0, cv::INTER_LINEAR);
-  return out;
-}
-
 double percentile(const cv::Mat& f, double pct) {
   std::vector<float> v(f.begin<float>(), f.end<float>());
   size_t k = static_cast<size_t>(std::clamp(pct / 100.0, 0.0, 1.0) * (v.size() - 1));
   std::nth_element(v.begin(), v.begin() + static_cast<std::ptrdiff_t>(k), v.end());
   return v[k];
 }
-}  // namespace
 
-void MultiScaleRetinex::apply(const cv::Mat& src, cv::Mat& dst) {
-  cv::Mat f = toGrayF(src) + 1.0 / 255.0, logf, R = cv::Mat::zeros(src.size(), CV_32F), lb;
-  cv::log(f, logf);
-  for (double s : sigmas_) {
-    cv::log(fastBlur(f, s), lb);
-    R += logf - lb;
-  }
-  R /= static_cast<double>(sigmas_.size());
-  const double a = percentile(R, lo_), b = percentile(R, hi_);
-  R.convertTo(dst, CV_8U, 255.0 / (b - a + kEps), -255.0 * a / (b - a + kEps));
-}
 
 // ---- Pipeline ------------------------------------------------------------ //
 Pipeline::Pipeline(std::vector<std::unique_ptr<Enhancer>> stages) : stages_(std::move(stages)) {
