@@ -22,3 +22,12 @@ _deps/
 .idea/
 *.swp
 .DS_Store
+
+# Detector weights (downloaded by scripts/detect_people.py)
+models/
+*.pt
+
+# Regenerable outputs of scripts/prepare_images.py and scripts/detect_people.py
+images/people_gray/
+images/review/
+images/boxes_review.csv

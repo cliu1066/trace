@@ -1,5 +1,7 @@
 #pragma once
 
+#include <vector>
+
 #include <opencv2/core.hpp>
 
 namespace trace {
@@ -18,6 +20,14 @@ namespace trace {
         cv::Mat background; // CV_8U mask, roi-sized
     };
 
-    Regions makeRegions(cv::Size frame, const cv::Rect&box, const RegionParams& p = {}, int pad = 0);
+    // Gap kept around a box: max(4 px, 10% of its short side). Used for the target and for
+    // every excluded person.
+    int boxGap(const cv::Rect& box);
+
+    // exclude: other people in the frame (frame coords). Each one, grown by its own boxGap, is
+    // removed from the background ring so another person never counts as background.
+    // Throws if no background pixels remain.
+    Regions makeRegions(cv::Size frame, const cv::Rect&box, const RegionParams& p = {}, int pad = 0,
+                        const std::vector<cv::Rect>& exclude = {});
 
 }   // namespace trace

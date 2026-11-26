@@ -35,47 +35,16 @@
 
 #include "adaptive_clahe.hpp"
 #include "enhance.hpp"
+#include "targets.hpp"
 #include "visibility.hpp"
 
 namespace fs = std::filesystem;
 using namespace trace;
 
-struct Target {
-  std::string file;
-  cv::Rect box;
-};
-
 struct Method {
   std::string label;
   std::unique_ptr<Enhancer> enhancer;
 };
-
-// ---------------------------------------------------------------------------
-static std::vector<Target> readBoxes(const std::string& path) {
-  std::ifstream in(path);
-  if (!in) throw std::runtime_error("cannot open " + path);
-  std::vector<Target> out;
-  std::string line;
-  auto trim = [](std::string s) {
-    s.erase(0, s.find_first_not_of(" \t\r"));
-    s.erase(s.find_last_not_of(" \t\r") + 1);
-    return s;
-  };
-  while (std::getline(in, line)) {
-    line = trim(line);
-    if (line.empty() || line[0] == '#') continue;
-    std::vector<std::string> f;
-    std::stringstream ss(line);
-    std::string tok;
-    while (std::getline(ss, tok, ',')) f.push_back(trim(tok));
-    if (f.size() < 5) continue;  // extra columns (e.g. visibility, pose) are ignored
-    try {
-      out.push_back({f[0], cv::Rect(std::stoi(f[1]), std::stoi(f[2]), std::stoi(f[3]), std::stoi(f[4]))});
-    } catch (const std::exception&) {  // header row
-    }
-  }
-  return out;
-}
 
 // Mean of ranks (1 = best, highest value), ties share the average rank.
 static std::vector<double> rankDescending(const std::vector<double>& v) {
@@ -146,7 +115,7 @@ int main(int argc, char** argv) {
   // Usage: benchmark [image_dir [boxes_csv [out_dir]]]   (defaults = the ExDark set)
   // e.g.   benchmark images/forestpersons images/boxes_forestpersons.csv results_forestpersons
   // ------------------------------ settings ------------------------------ //
-  const std::string IMAGE_DIR = argc > 1 ? argv[1] : "images/people";           // folder with the test images
+  const std::string IMAGE_DIR = argc > 1 ? argv[1] : "images/people_gray";           // folder with the test images
   const std::string BOXES_CSV = argc > 2 ? argv[2] : "images/boxes.csv";        // filename,x,y,w,h
   const std::string OUT_DIR = argc > 3 ? argv[3] : "results";
   const bool SAVE_MONTAGES = true;
@@ -178,7 +147,7 @@ int main(int argc, char** argv) {
   // ---------------------------------------------------------------------- //
   std::vector<Target> targets;
   try {
-    targets = readBoxes(BOXES_CSV);
+    targets = readTargets(BOXES_CSV);
   } catch (const std::exception& e) {
     std::cerr << e.what() << "\n";
     return 1;
@@ -229,13 +198,19 @@ int main(int argc, char** argv) {
     };
     cv::Rect ctrl;
     const bool haveCtrl = CONTROL_CHECK && controlBox(tuneMetric, gray.size(), box, ctrl);
-    const double ctrl0 = haveCtrl ? tuneMetric.compute(gray, ctrl).value : 0.0;
+    // The control box is empty background: every person, the target included, is excluded.
+    std::vector<cv::Rect> ctrlEx = tg.exclude;
+    ctrlEx.push_back(box);
+    const double ctrl0 = haveCtrl ? tuneMetric.compute(gray, ctrl, ctrlEx).value : 0.0;
 
     std::vector<std::vector<double>> val(M, std::vector<double>(K)), sc(M, std::vector<double>(K));
     std::vector<std::pair<std::string, cv::Mat>> outs;
     for (size_t m = 0; m < M; ++m) {
       Enhancer& e = *methods[m].enhancer;
-      if (auto* a = dynamic_cast<AdaptiveClahe*>(&e)) a->reset();
+      if (auto* a = dynamic_cast<AdaptiveClahe*>(&e)) {
+        a->reset();
+        a->setExclusions(tg.exclude);
+      }
       const auto t0 = std::chrono::steady_clock::now();
       e.prepare(gray, box);
       cv::Mat out = enhance(e, box);
@@ -249,13 +224,16 @@ int main(int argc, char** argv) {
         tileS = std::to_string(a->tile());
       }
       if (haveCtrl) {  // same pipeline on an empty box (adaptive methods re-tune on it)
-        if (auto* a = dynamic_cast<AdaptiveClahe*>(&e)) a->reset();
+        if (auto* a = dynamic_cast<AdaptiveClahe*>(&e)) {
+          a->reset();
+          a->setExclusions(ctrlEx);
+        }
         e.prepare(gray, ctrl);
         cv::Mat oc = enhance(e, ctrl);
-        ctrlSum[m] += tuneMetric.compute(oc, ctrl).value - ctrl0;
+        ctrlSum[m] += tuneMetric.compute(oc, ctrl, ctrlEx).value - ctrl0;
       }
       for (size_t k = 0; k < K; ++k) {
-        VisResult r = metrics[k]->compute(out, box);
+        VisResult r = metrics[k]->compute(out, box, tg.exclude);
         val[m][k] = r.value;
         sc[m][k] = r.score;
         res << tg.file << ',' << box.x << ',' << box.y << ',' << box.width << ',' << box.height << ','

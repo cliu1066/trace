@@ -15,7 +15,8 @@ add_library(trace
   src/regions.cpp
   src/visibility.cpp
   src/enhance.cpp
-  src/adaptive_clahe.cpp)
+  src/adaptive_clahe.cpp
+  src/targets.cpp)
 target_include_directories(trace PUBLIC include ${OpenCV_INCLUDE_DIRS} PRIVATE include)
 target_link_libraries(trace PUBLIC ${OpenCV_LIBS})
 if(MSVC)
@@ -31,6 +32,10 @@ target_link_libraries(benchmark PRIVATE trace)
 # Latency test: pre score + enhancement + post score per frame (for the Jetson)
 add_executable(latency apps/latency.cpp)
 target_link_libraries(latency PRIVATE trace)
+
+# Metric agreement: do the fast / alternative metrics pick the same CLAHE settings as the reference?
+add_executable(metric_agreement apps/metric_agreement.cpp)
+target_link_libraries(metric_agreement PRIVATE trace)
 
 # ---- optional CUDA backend for the contrast map (Jetson GPU) ----------------------------
 # cmake -S . -B build -DCMAKE_BUILD_TYPE=Release            (auto-enabled when nvcc is found)

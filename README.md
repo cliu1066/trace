@@ -48,15 +48,21 @@ git clone https://github.com/cliu1066/trace.git
 cd trace
 ```
 
-### Import dataset with annotations
-The current project uses the "People" folder from the ExDARK (https://github.com/cs-chan/Exclusively-Dark-Image-Dataset)
+### Test images: phone photos with automatic person detection
+The test photos (JPEG and HEIC, taken with a phone) are in `images/people/`. The outputs generated from them (`images/people_gray/`, `images/review/`, `images/boxes_review.csv`) are gitignored and can be regenerated. The ExDark set used earlier is no longer used. Its numbers are kept in `results/archive_exdark/`, and `scripts/parse_annotations.py` remains only for annotated datasets.
 
-### Run the Python script to populate bounding box csv file
 ```bash
 source ~/trace-env/bin/activate
-python3 parse_annotations.py
+pip install pillow pillow-heif ultralytics opencv-python   # CPU-only torch: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+python3 scripts/prepare_images.py      # images/people -> images/people_gray (upright, gray, long side 1440 px)
+python3 scripts/detect_people.py       # -> images/boxes.csv + images/boxes_review.csv + images/review/*.jpg
 deactivate
 ```
+`detect_people.py` scores a person only when two YOLO models agree with confidence of at least 0.5. The person must also be at least 40 px tall, away from the frame edge, and at most 30% covered by other people, and their CSNR background ring must lie mostly inside the frame. Every other detected person is **masked out of the background ring**, so crowds don't count as background. A target is dropped if less than half its ring is left after masking. Look through the contact sheets in `images/review/` before testing: green = scored (cyan = its background ring, shaded = people masked out), yellow = flagged (not scored, still masked), red = dropped. The label on each box gives the reason.
+
+`images/boxes.csv` has the columns `filename,x,y,w,h,target`. `target=1` rows are scored. `target=0` rows are other people, used only for masking. A file without the `target` column scores every row (`include/targets.hpp`).
+
+Most of the photos are portrait. `prepare_images.py` keeps the whole photo (portrait becomes 1080x1440, the same pixel count as a camera frame), and `latency --frame 1440x1080` pads a portrait frame to 1080x1440 (the same frame turned sideways). `--mode crop` gives exact 1440x1080 frames but cuts off the top and bottom of portrait photos.
 
 ### Build the C++ code
 ```bash
@@ -130,6 +136,25 @@ All metrics are classes in `include/trace/visibility.hpp`. Each returns a raw va
 | `michelson` | Michelson contrast: (max - min) / (max + min) between target and background means |
 | `rms` | RMS contrast difference between target and background |
  
+### Speed options and cheaper metrics
+The reference CSNR is too slow for the CPU at 30 Hz. All `SgwParams` speed options are off by default, and `SgwParams::fast()` turns them all on:
+
+| Option | What it does | Effect |
+|---|---|---|
+| `quantize = false` | exact Gabor taps instead of the 3-level quantized ones | needed for `separable`; same ranking |
+| `separable` | 1-D passes (0/90 deg separable, 45/135 deg rank 2) | identical result, ~4-7x faster |
+| `pyramid` | coarse scale = fine kernels on a `pyrDown` image | ~1.7x more |
+| `maxBoxShort = 48` | scores a resized window when the box's short side is larger | changes absolute scores, so recalibrate `d0`/`slope` |
+| `maxBoxLong = 96` | same, on the long side. The ring is 0.75 x the long side, so this bounds the window for tall, close people | p99 on the phone photos: 29.8 -> about 12-15 ms; agreement ρ 0.978 |
+
+Alternatives with the same statistic: `GradientCSNR` (Scharr), `DogCSNR` (band-pass), and `HistSeparability` (histogram distance). Check any of them against the reference with:
+```bash
+./build/metric_agreement --images images/people_gray --boxes images/boxes.csv --csv results/agreement.csv
+./build/latency --frame 1440x1080 --metric fast                 # fast CSNR as the reported and control metric
+./build/latency --metric csnr --control fast --pre-every 10     # hybrid: fast control loop, reference score
+./build/metric_agreement --only fast                            # only the candidates whose label contains "fast"
+```
+
 The modified CSNR's tunable parameters (`SgwParams` in `visibility.hpp`) include the contrast
 floor `cObs`, the edge statistic fraction `q`, and the score curve (`d0`, `slope`). These were set
 on test scenes and **should be recalibrated on frames from the real camera**.
@@ -152,5 +177,24 @@ on test scenes and **should be recalibrated on frames from the real camera**.
   between them is ignored so that the person's blurry outline doesn't count as background.
 - Gap width is the larger of 4 px and 10% of the box's short side. Ring width is 75% of the box's
   long side. Both can be overridden through `RegionParams`.
+- Other people in the frame are removed from the ring (each box grown by its own gap). Pass them
+  as the `exclude` list of `VisibilityMetric::compute`, or `AdaptiveClahe::setExclusions`.
 - Enhancement is applied to the box plus ring window. Scoring is done on the box and ring of the
   result.
+
+## Checking visibility results per person
+`latency --csv FILE` writes one row per frame with the person's box (`scene,x,y,w,h,frame,...`). After each person it adds a `best` row: the score at the best setting the controller accepted. The last frame can be a trial of a neighbouring setting, so the `best` row is the converged result.
+
+The summary splits people by starting score (`--visible-score`, default 50, the midpoint of the score curve). People below it must gain +10%. People already at or above it can hardly gain (above about 91, +10% is impossible), so they only must not get worse (`--no-harm`, default 0.95).
+
+```bash
+./build/latency --metric fast --frame 1440x1080 --csv results/latency_people_fast.csv
+python3 scripts/visibility_report.py --csv results/latency_people_fast.csv
+```
+`scripts/visibility_report.py` writes to `results/visibility_report/`:
+- `frames/<image>.jpg`: every scored person outlined and labelled `pre -> post (gain)`. This shows which people in an image were scored.
+- `<category>.jpg`: original and enhanced crops side by side, worst first, for each category (`needs_help_pass`, `needs_help_fail`, `visible_ok`, `visible_worse`).
+- `people.csv`: one row per person.
+
+`detect_people.py --max-h N` drops people taller than N px (close to the camera). It is off by default: the `maxBoxLong` cap bounds their cost without dropping them.
+

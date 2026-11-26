@@ -99,7 +99,17 @@ class AdaptiveClahe final : public Enhancer {
   void prepare(const cv::Mat& frame, const cv::Rect& box) override;
   void apply(const cv::Mat& src, cv::Mat& dst) override;  // uses the current setting
 
+  // Apply the best setting accepted so far (a trial may be pending). For measuring what the
+  // controller has settled on; the next observe() continues the search from there.
+  void applyBest() { setCurrent(bestClip_, bestTile_); }
+  double bestClip() const { return bestClip_; }
+  int bestTile() const { return bestTile_; }
+
   void reset();  // forget everything (new scene); returns to clipInit / tileInit
+
+  // Other people in the frame, masked out of the target's background ring when scoring.
+  // Set per scene (or per frame from a detector); reset() leaves it alone.
+  void setExclusions(std::vector<cv::Rect> others) { exclude_ = std::move(others); }
 
   double clip() const { return clip_; }
   int tile() const { return tile_; }
@@ -121,6 +131,7 @@ class AdaptiveClahe final : public Enhancer {
   std::string label_;
   FixedClahe clahe_;
   cv::Mat tmp_;  // scratch for measure()
+  std::vector<cv::Rect> exclude_;
 
   double clip_, bestClip_;  // clip_/tile_ = applied now, best* = best accepted
   int tile_, bestTile_;

@@ -1,0 +1,4 @@
+method,mean_rank,rank_modified_csnr,score_modified_csnr,improved_frac_modified_csnr,frac_score_ge_110pct_of_original,control_delta_modified_csnr,mean_ms,max_ms
+adaptive_clahe,1.33728,1.33728,27.2481,0.751479,0.591716,0.129995,414.355,1048.3
+fixed_clahe,2.28994,2.28994,23.1518,0.621302,0.443787,0.0218578,0.927333,9.36545
+original,2.37278,2.37278,22.5266,0,0,0,0.0184567,0.149386

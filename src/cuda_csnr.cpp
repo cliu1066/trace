@@ -1,11 +1,17 @@
 #include "cuda_csnr.hpp"
 
+#include <stdexcept>
+
 #include "cuda_csnr_gpu.hpp"
 #include "sgw_tables.hpp"
 
 namespace trace {
 
 ModifiedCSNRCuda::ModifiedCSNRCuda(SgwParams p, RegionParams r) : ModifiedCSNR(std::move(p), r) {
+  // The GPU kernel filters every scale at full resolution with the 2-D taps. quantize and
+  // maxBoxShort work as on the CPU, and `separable` gives identical results (it is ignored here).
+  // `pyramid` would silently be ignored, so it is refused.
+  if (p_.pyramid) throw std::invalid_argument("ModifiedCSNRCuda: pyramid option is CPU-only");
   std::vector<cv::Mat> kernels;
   std::vector<double> sds;
   for (const Kernel& k : bank_) {

@@ -58,7 +58,7 @@ Observation AdaptiveClahe::makeObservation(const cv::Mat& f8, const cv::Mat& enh
   Observation o;
   o.clip = clip_;
   o.tile = tile_;
-  const VisResult r = metric_.compute(enhanced, box);
+  const VisResult r = metric_.compute(enhanced, box, exclude_);
   o.value = r.value;
   o.score = r.score;
   const double n0 = std::max(noiseSigma(f8(box)), 1e-4);

@@ -1,0 +1,12 @@
+
+metric agreement with the reference CSNR: 211 scenes x 44 CLAHE settings
+
+metric                    rho med  rho p10    same loss mean  loss p90   ms/call  speedup  verdict
+csnr (reference)            1.000    1.000    100%      0.00      0.00    40.366     1.0x  -
+csnr fast (+box<=48)        0.988    0.903     82%      0.19      0.25     5.136     7.9x  PASS
+csnr fast (+box<=32)        0.973    0.712     76%      0.41      0.82     3.374    12.0x  PASS
+csnr fast (+long<=128)      0.985    0.877     82%      0.23      0.30     4.539     8.9x  PASS
+csnr fast (+long<=96)       0.978    0.735     77%      0.38      0.74     3.652    11.1x  PASS
+
+PASS = median rho >= 0.9 and mean loss < 2 score points
+per-scene data: results/agreement_people_fast.csv

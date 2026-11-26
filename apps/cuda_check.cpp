@@ -18,13 +18,14 @@
 
 #include "common.hpp"
 #include "cuda_csnr.hpp"
+#include "targets.hpp"
 #include "visibility.hpp"
 
 using clk = std::chrono::steady_clock;
 static double ms(clk::time_point a, clk::time_point b) { return std::chrono::duration<double, std::milli>(b - a).count(); }
 
 int main(int argc, char** argv) {
-  std::string dir = "images/people", csv = "images/boxes.csv";
+  std::string dir = "images/people_gray", csv = "images/boxes.csv";
   size_t maxScenes = 40;
   for (int i = 1; i < argc; ++i) {
     const std::string a = argv[i];
@@ -50,23 +51,20 @@ int main(int argc, char** argv) {
     return 1;
   }
 
-  // Frames + boxes from the boxes CSV: filename,x,y,w,h
+  // Frames + scored boxes from the boxes CSV (see targets.hpp). Exclusions are not needed here:
+  // this compares the CPU and GPU contrast maps on the same window.
   std::vector<std::pair<cv::Mat, cv::Rect>> scenes;
-  {
-    std::FILE* f = std::fopen(csv.c_str(), "r");
-    if (!f) { std::cerr << "cannot open " << csv << "\n"; return 1; }
-    char line[1024];
-    std::fgets(line, sizeof line, f);  // header
-    while (std::fgets(line, sizeof line, f) && scenes.size() < maxScenes) {
-      char name[512];
-      int x, y, w, h;
-      if (std::sscanf(line, "%511[^,],%d,%d,%d,%d", name, &x, &y, &w, &h) != 5) continue;
-      cv::Mat g = cv::imread(dir + "/" + name, cv::IMREAD_GRAYSCALE);
+  try {
+    for (const trace::Target& t : trace::readTargets(csv)) {
+      if (scenes.size() >= maxScenes) break;
+      cv::Mat g = cv::imread(dir + "/" + t.file, cv::IMREAD_GRAYSCALE);
       if (g.empty()) continue;
-      cv::Rect b = cv::Rect(x, y, w, h) & cv::Rect(0, 0, g.cols, g.rows);
+      cv::Rect b = t.box & cv::Rect(0, 0, g.cols, g.rows);
       if (b.area() > 0) scenes.emplace_back(g, b);
     }
-    std::fclose(f);
+  } catch (const std::exception& e) {
+    std::cerr << e.what() << "\n";
+    return 1;
   }
   if (scenes.empty()) { std::cerr << "no scenes loaded\n"; return 1; }
 
