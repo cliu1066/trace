@@ -31,6 +31,7 @@
 //                A different one makes a hybrid: cheap control loop, reported score from --metric.
 //   --max-short N / --max-long N  override the box-size caps of csnr / fast (SgwParams maxBoxShort /
 //                maxBoxLong; 0 = off).
+//   --no-bypass  never show the original frame (old behaviour: always show the CLAHE output).
 //   --visible-score S  targets starting at score >= S (default 50) count as already visible: they
 //                must not get worse (--no-harm F, default 0.95: after >= F x before) instead of +10%.
 //   --pre-every N  compute the pre score (and a hybrid's reported post score) every N frames
@@ -120,21 +121,39 @@ static void printRow(const char* label, const Stats& s) {
 //   doReport: when the control metric differs from `metric`, also compute the reported post
 //            score this frame (counted in the post stage). Otherwise the control observation
 //            is the reported post score.
-static FrameTime runFrame(const Scene& sc, const VisibilityMetric& metric, AdaptiveClahe& ac, bool hybrid,
-                          bool doPre, bool doReport, cv::Mat& out, VisResult& pre, Observation& post,
-                          double& postScore) {
+//   control: the control metric when it differs from `metric` (hybrid), else null.
+//   Pass-through: the original frame's score goes to the controller (observeOriginal). For the
+//   same metric that is the pre score, so it costs nothing; a hybrid scores the original with
+//   the control metric too (counted in the pre stage). When the controller is bypassing, the
+//   frame shown is the original and the reported post score equals the pre score.
+//   bypassed: set to whether the original frame was shown.
+static FrameTime runFrame(const Scene& sc, const VisibilityMetric& metric, const VisibilityMetric* control,
+                          AdaptiveClahe& ac, bool doPre, bool doReport, cv::Mat& out, VisResult& pre,
+                          Observation& post, double& postScore, bool& bypassed) {
   const auto t0 = clk::now();
-  if (doPre) pre = metric.compute(sc.gray, sc.box, sc.exclude);
+  if (doPre) {
+    pre = metric.compute(sc.gray, sc.box, sc.exclude);
+    ac.observeOriginal(control ? control->compute(sc.gray, sc.box, sc.exclude).value : pre.value);
+  }
   const auto t1 = clk::now();
   ac.enhanceFrame(sc.gray, sc.box, out);
   const auto t2 = clk::now();
   post = ac.makeObservation(sc.gray, out, sc.box);
-  if (!hybrid) postScore = post.score;
-  else if (doReport) postScore = metric.compute(out, sc.box, sc.exclude).score;
   const auto t3 = clk::now();
   ac.observe(post);
   const auto t4 = clk::now();
-  return {msBetween(t0, t1), msBetween(t1, t2), msBetween(t2, t3), msBetween(t3, t4)};
+  bypassed = ac.bypassing();
+  if (bypassed) {
+    // The original frame (sc.gray) is what gets shown. `out` must NOT be pointed at sc.gray:
+    // the next enhanceFrame() writes into `out`, which would overwrite the source frame.
+    postScore = pre.score;
+  } else if (!control) {
+    postScore = post.score;
+  } else if (doReport) {
+    postScore = metric.compute(out, sc.box, sc.exclude).score;
+  }
+  const auto t5 = clk::now();
+  return {msBetween(t0, t1), msBetween(t1, t2), msBetween(t2, t3) + msBetween(t4, t5), msBetween(t3, t4)};
 }
 
 // csnr | fast | gradient | dog | hist  (gpu: the CSNR contrast map on CUDA)
@@ -203,7 +222,7 @@ int main(int argc, char** argv) {
   std::string imageDir = "images/people_gray", boxesCsv = "images/boxes.csv", csvOut;
   std::string metricName = "csnr", controlName;
   int repeat = 30, warmup = 60, fw = 0, fh = 0, threads = -1, preEvery = 1, maxShort = -1, maxLong = -1;
-  bool useGpu = false;
+  bool useGpu = false, allowBypass = true;
   double hz = 30.0, budget = 20.0, visibleScore = 50.0, noHarm = 0.95;
   size_t maxScenes = static_cast<size_t>(-1);
 
@@ -231,6 +250,7 @@ int main(int argc, char** argv) {
     else if (a == "--pre-every") preEvery = std::max(1, std::atoi(next("--pre-every")));
     else if (a == "--max-short") maxShort = std::atoi(next("--max-short"));
     else if (a == "--max-long") maxLong = std::atoi(next("--max-long"));
+    else if (a == "--no-bypass") allowBypass = false;
     else if (a == "--visible-score") visibleScore = std::atof(next("--visible-score"));
     else if (a == "--no-harm") noHarm = std::atof(next("--no-harm"));
     else if (a == "--frame") {
@@ -274,23 +294,26 @@ int main(int argc, char** argv) {
   const VisibilityMetric& metric = *metricPtr;
   const VisibilityMetric& control = hybrid ? *controlPtr : metric;
   AdaptiveParams ap;  // region = whole frame
+  ap.allowBypass = allowBypass;
   AdaptiveClahe ac(control, ap);
   cv::Mat out;
   VisResult pre;
   Observation post;
   double postScore = 0;
+  bool bypassed = false;
+  size_t nBypass = 0;  // scenes whose converged output is the original frame
 
   // Warm-up: allocator, caches, CPU clocks. Not timed.
   for (int i = 0; i < warmup; ++i) {
     if (i % repeat == 0) ac.reset();
     ac.setExclusions(scenes[0].exclude);
-    runFrame(scenes[0], metric, ac, hybrid, true, true, out, pre, post, postScore);
+    runFrame(scenes[0], metric, controlPtr.get(), ac, true, true, out, pre, post, postScore, bypassed);
   }
 
   std::ofstream csv;
   if (!csvOut.empty()) {
     csv.open(csvOut);
-    csv << "scene,x,y,w,h,frame,pre_ms,enh_ms,post_ms,upd_ms,total_ms,pre_score,post_score,clip,tile\n";
+    csv << "scene,x,y,w,h,frame,pre_ms,enh_ms,post_ms,upd_ms,total_ms,pre_score,post_score,clip,tile,bypass\n";
   }
 
   std::vector<double> vPre, vEnh, vPost, vUpd, vTot;
@@ -306,7 +329,7 @@ int main(int argc, char** argv) {
       // Scores needed for the requirement check are always computed (first and last frame);
       // in between, the pre score (and, for a hybrid, the reported post score) every preEvery frames.
       const bool sample = f % preEvery == 0 || f == repeat - 1;
-      const FrameTime t = runFrame(sc, metric, ac, hybrid, sample, sample, out, pre, post, postScore);
+      const FrameTime t = runFrame(sc, metric, controlPtr.get(), ac, sample, sample, out, pre, post, postScore, bypassed);
       vPre.push_back(t.pre);
       vEnh.push_back(t.enh);
       vPost.push_back(t.post);
@@ -321,7 +344,7 @@ int main(int argc, char** argv) {
       if (csv)
         csv << sc.name << ',' << sc.box.x << ',' << sc.box.y << ',' << sc.box.width << ',' << sc.box.height << ','
             << f << ',' << t.pre << ',' << t.enh << ',' << t.post << ',' << t.upd << ','
-            << t.total() << ',' << pre.score << ',' << postScore << ',' << post.clip << ',' << post.tile << '\n';
+            << t.total() << ',' << pre.score << ',' << postScore << ',' << post.clip << ',' << post.tile << ',' << bypassed << '\n';
 
       if (period > 0) {  // hold a fixed frame rate: next frame arrives one period after the last tick
         tick += std::chrono::duration_cast<clk::duration>(std::chrono::duration<double, std::milli>(period));
@@ -337,11 +360,13 @@ int main(int argc, char** argv) {
     // of a neighbouring setting; this is what the display shows once the search holds.
     ac.applyBest();
     ac.enhanceFrame(sc.gray, sc.box, out);
-    const double best = metric.compute(out, sc.box, sc.exclude).score;
+    const bool bestBypass = ac.bypassing();  // the best setting does not beat the original: it is shown
+    const double best = bestBypass ? preFirst.back() : metric.compute(out, sc.box, sc.exclude).score;
+    nBypass += bestBypass ? 1 : 0;
     postBest.push_back(best);
     if (csv)
       csv << sc.name << ',' << sc.box.x << ',' << sc.box.y << ',' << sc.box.width << ',' << sc.box.height
-          << ",best,0,0,0,0,0," << preFirst.back() << ',' << best << ',' << ac.bestClip() << ',' << ac.bestTile() << '\n';
+          << ",best,0,0,0,0,0," << preFirst.back() << ',' << best << ',' << ac.bestClip() << ',' << ac.bestTile() << ',' << bestBypass << '\n';
   }
 
   // ---- report -------------------------------------------------------------- //
@@ -397,6 +422,8 @@ int main(int argc, char** argv) {
   improvement("first frame (start setting 2.0, 8x8)", preFirst, postFirst);
   improvement("last frame (may be a trial setting)", preFirst, postLast);
   improvement("best setting found (converged)", preFirst, postBest);
+  std::printf("pass-through: %zu/%zu scenes end showing the original frame (no setting beat it)%s\n", nBypass,
+              postBest.size(), allowBypass ? "" : " [disabled by --no-bypass]");
 
   // Split by starting visibility. A target that is already easy to see (pre score >= visibleScore;
   // 50 is the score at ACSNR = d0, the midpoint of the score curve) has little room to gain, and

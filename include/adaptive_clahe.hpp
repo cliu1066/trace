@@ -21,11 +21,19 @@
 // exceeds maxSat is penalised in the objective, so the loop never "wins" by saturating the
 // image or amplifying noise. Without them the score keeps rising with the clip limit.
 //
+// Pass-through: CLAHE has no "off" setting (even clip 1.0 changes the image), so a target that is
+// already easy to see can only lose. The controller is told the score of the original frame
+// (observeOriginal); while the best enhancement found so far does not beat it by minGain,
+// bypassing() is true and the original frame should be shown instead. The search keeps running on
+// the enhanced frames underneath (they are still scored), so it switches back on as soon as a
+// setting helps.
+//
 // Live use (once per frame):
 //   trace::ModifiedCSNR metric;
 //   trace::AdaptiveClahe ac(metric);
 //   cv::Mat out;
 //   trace::Observation o = ac.step(frame, box, out);   // enhance + score + update for next frame
+//                                                      // (out = original frame while bypassing())
 //
 // Still-image use (benchmark): prepare(frame, box) runs `iterations` control iterations on the
 // same image and leaves the best setting selected for apply().
@@ -57,6 +65,7 @@ struct AdaptiveParams {
   double maxSat = 0.01;         // fraction of box pixels at 0 or 255
   int feather = 16, context = 16;  // must match the RoiEnhancer used for output
   EnhanceRegion region = EnhanceRegion::Frame;  // what to enhance; feather/context only matter for Window/Box
+  bool allowBypass = true;  // show the original frame while no setting beats it (see pass-through above)
 };
 
 // What one iteration measured on the enhanced frame.
@@ -107,6 +116,15 @@ class AdaptiveClahe final : public Enhancer {
 
   void reset();  // forget everything (new scene); returns to clipInit / tileInit
 
+  // Pass-through. observeOriginal(): the control metric's raw value on the ORIGINAL frame (with
+  // the same exclusions), each frame or whenever it is recomputed. bypassing(): show the original
+  // frame instead of the enhanced one (no setting found so far beats it by minGain).
+  void observeOriginal(double value) {
+    origValue_ = value;
+    haveOrig_ = true;
+  }
+  bool bypassing() const { return p_.allowBypass && haveOrig_ && haveBest_ && bestObj_ < origValue_ + p_.minGain; }
+
   // Other people in the frame, masked out of the target's background ring when scoring.
   // Set per scene (or per frame from a detector); reset() leaves it alone.
   void setExclusions(std::vector<cv::Rect> others) { exclude_ = std::move(others); }
@@ -132,6 +150,8 @@ class AdaptiveClahe final : public Enhancer {
   FixedClahe clahe_;
   cv::Mat tmp_;  // scratch for measure()
   std::vector<cv::Rect> exclude_;
+  double origValue_ = 0;
+  bool haveOrig_ = false;
 
   double clip_, bestClip_;  // clip_/tile_ = applied now, best* = best accepted
   int tile_, bestTile_;

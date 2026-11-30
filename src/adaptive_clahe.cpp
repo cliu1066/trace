@@ -18,6 +18,7 @@ AdaptiveClahe::AdaptiveClahe(const VisibilityMetric& metric, AdaptiveParams p, s
 void AdaptiveClahe::reset() {
   phase_ = Phase::Clip;
   haveBest_ = false;
+  haveOrig_ = false;
   step_ = p_.step;
   dir_ = +1;
   clipFails_ = 0;
@@ -75,9 +76,11 @@ Observation AdaptiveClahe::step(const cv::Mat& frame, const cv::Rect& boxIn, cv:
     out = f8.clone();
     return Observation{};
   }
+  if (p_.allowBypass) observeOriginal(metric_.compute(f8, box, exclude_).value);
   enhanceFrame(f8, box, out);
   Observation o = makeObservation(f8, out, box);
   observe(o);
+  if (bypassing()) out = f8.clone();  // nothing found beats the original: show it unchanged
   return o;
 }
 
@@ -85,6 +88,7 @@ void AdaptiveClahe::prepare(const cv::Mat& frame, const cv::Rect& boxIn) {
   cv::Mat f8 = toGray8(frame);
   const cv::Rect box = clipRect(boxIn, f8.size());
   if (box.width < 3 || box.height < 3) return;
+  if (p_.allowBypass) observeOriginal(metric_.compute(f8, box, exclude_).value);
   for (int i = 0; i < p_.iterations; ++i) {
     enhanceFrame(f8, box, tmp_);
     observe(makeObservation(f8, tmp_, box));
@@ -93,7 +97,12 @@ void AdaptiveClahe::prepare(const cv::Mat& frame, const cv::Rect& boxIn) {
   setCurrent(bestClip_, bestTile_);
 }
 
-void AdaptiveClahe::apply(const cv::Mat& src, cv::Mat& dst) { clahe_.apply(src, dst); }
+void AdaptiveClahe::apply(const cv::Mat& src, cv::Mat& dst) {
+  if (bypassing())
+    src.copyTo(dst);
+  else
+    clahe_.apply(src, dst);
+}
 
 // ---- the controller ------------------------------------------------------ //
 void AdaptiveClahe::observe(const Observation& o) {
