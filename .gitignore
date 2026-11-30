@@ -31,3 +31,6 @@ models/
 images/people_gray/
 images/review/
 images/boxes_review.csv
+
+# Python script outpus
+__pycache__/

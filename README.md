@@ -191,10 +191,28 @@ The summary splits people by starting score (`--visible-score`, default 50, the 
 ./build/latency --metric fast --frame 1440x1080 --csv results/latency_people_fast.csv
 python3 scripts/visibility_report.py --csv results/latency_people_fast.csv
 ```
-`scripts/visibility_report.py` writes to `results/visibility_report/`:
-- `frames/<image>.jpg`: every scored person outlined and labelled `pre -> post (gain)`. This shows which people in an image were scored.
-- `<category>.jpg`: original and enhanced crops side by side, worst first, for each category (`needs_help_pass`, `needs_help_fail`, `visible_ok`, `visible_worse`).
-- `people.csv`: one row per person.
+`scripts/visibility_report.py` sorts every scored person into one of three folders in `results/visibility_report/`:
+- `fail_10pct/`: enhanced, but the score rose by less than 10%.
+- `pass_through/`: not enhanced, because no CLAHE setting beat the original. Before and after are the same.
+- `pass_10pct/`: enhanced, and the score rose by at least 10%.
+
+Each person has their own JPG (`<image>_person<N>.jpg`): the whole image before and after with the target boxed, the visibility scores, and a close-up. Images are never combined into a montage. A photo with several scored people has one JPG per person, because each person gets their own CLAHE setting, and those JPGs can be in different folders. `frames/<image>.jpg` shows which person is which number, and `people.csv` lists everyone with the path of their JPG.
+
+The folders don't use the starting score. Each JPG and `people.csv` also say whether the person met the requirement above, so an already-visible person can be in `fail_10pct/` or `pass_through/` and still meet it. Use the same `--frame` as the `latency` run (default `1440x1080`, or `none`): padding moves the CLAHE tiles, which changes the "after" image. Each run replaces the JPGs in these folders.
+
+**Pass-through.** CLAHE has no "off" setting: even clip 1.0 changes the image, and on these photos it lowered the median person's score by 8%. So the controller also gets the score of the original frame (`AdaptiveClahe::observeOriginal`; in `latency` this is the pre score, so it costs nothing). While no setting found so far beats the original by `minGain`, `bypassing()` is true and the original frame is shown. The search keeps scoring enhanced frames underneath, so it switches enhancement back on when a setting helps. On the phone photos, 126 of 211 people end showing the original. No already-visible person gets worse (68/68, up from 38/68), and 55 of 143 people who need help reach +10%. `latency --no-bypass` restores the old behaviour. The CSV has a `bypass` column, and the report puts those people in `pass_through/`.
 
 `detect_people.py --max-h N` drops people taller than N px (close to the camera). It is off by default: the `maxBoxLong` cap bounds their cost without dropping them.
 
+## Profiling CPU vs GPU on the Jetson
+```bash
+scripts/profile_jetson.sh                # clocks as in normal use
+scripts/profile_jetson.sh --max-clocks   # clocks locked at maximum, restored afterwards (sudo)
+```
+The script builds `gpu_profile` in `build-profile/` and writes `report.txt`, `profile.csv` and `system.txt` (power mode, clocks, versions) to `results/profile/<time>/`. Other options go to `gpu_profile` (`--iters N`, `--hz F`, `--synthetic`, ...). It uses `images/people_gray`, which is gitignored: run `prepare_images.py` on the Jetson or copy the folder over. Without it, the profile uses a generated frame with made-up box sizes.
+
+1. **Moving frames and memory access:** a round trip with no computation, for the metric windows and whole camera frames, plus CPU CLAHE for comparison.
+2. **Contrast map:** upload, blur, Gabor memory access, Gabor compute, launch + sync and download, next to the CPU reference and CPU fast versions. It checks the output against the production GPU call and the CPU.
+3. **Whole metric calls:** CPU and GPU, back to back and at 30 Hz.
+
+Sections 1 and 2 compare four ways to share memory: pageable + copy (what the pipeline does now), pinned + copy, mapped (zero-copy) and managed. "Gabor memory" is the Gabor kernel with its filter maths removed, and "Gabor compute" is the full kernel minus that, so the split is an estimate.
