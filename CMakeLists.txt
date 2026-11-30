@@ -60,6 +60,11 @@ if(TRACE_CUDA)
     target_link_libraries(latency PRIVATE trace_cuda)
     add_executable(cuda_check apps/cuda_check.cpp)
     target_link_libraries(cuda_check PRIVATE trace_cuda)
+    # CPU vs GPU profile. gpu_profile_kernels.cu includes cuda_csnr_kernels.cu to time the production
+    # kernels, so this target compiles the CUDA sources itself and must not link trace_cuda.
+    add_executable(gpu_profile apps/gpu_profile.cpp apps/gpu_profile_kernels.cu src/cuda_csnr.cpp)
+    target_compile_features(gpu_profile PRIVATE cxx_std_17)
+    target_link_libraries(gpu_profile PRIVATE ${TRACE_LIB} CUDA::cudart)
     message(STATUS "TRACE: CUDA backend enabled (arch ${CMAKE_CUDA_ARCHITECTURES})")
   else()
     message(STATUS "TRACE: nvcc not found, building CPU only")
