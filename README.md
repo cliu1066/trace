@@ -9,24 +9,26 @@ trace/
 ├── README.md               this file
 ├── CMakeLists.txt          build instructions for CMake
 ├── apps/
-│   └── benchmark.cpp       benchmark test program
-├── build/                  CMake build files
+│   ├── benchmark.cpp       benchmark test program
+│   ├── cuda_check.cpp
+│   ├── gpu_profile_kernels.cu
+│   ├── gpu_profile.cpp
+│   ├── gpu_profile.hpp
+│   └── latency.cpp
 ├── images/                 test images
 │   ├── people/             
-│   ├── people_annotated/   
 │   └── boxes.csv
 ├── include/                class declarations / headers
-│   ├── adaptive_clahe.hpp
-│   ├── common.hpp
-│   ├── enhance.hpp
-│   ├── regions.hpp
-│   └── visibility.hpp
 ├── results/
-│   ├── montages/
-│   ├── results.csv
-│   └── summary.csv
-├── src/                    class implementations
-└── parse_annotations.py
+│   └── visibility_report/
+│       ├── fail_10pct/
+│       ├── frames/
+│       ├── pass_10pct/
+│       ├── pass_through/
+│       ├── region_examples/
+│       └── people.csv
+├── scripts/
+└── src/                    class implementations
 ```
 
 ## Tool Installation
@@ -70,48 +72,8 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
 ```
 
-### Run the benchmark
-```bash
-./build/benchmark
-```
-Results will populate into the 'results/' folder, and a ranking table will display in the terminal.
 
-### Example results output
-```
-method (best first)           rank | modified_csnr         weber     michelson           rms |  control |  mean ms   max ms
-                                   |  rank / score  rank / score  rank / score  rank / score |  (~0 ok) |
-agcwd                         4.74 |    7.3 /   23    4.1 /   72    4.1 /   72    3.5 /   90 |    +0.00 |      2.0      5.9
-original                      5.00 |    7.6 /   23    4.0 /   72    4.0 /   72    4.5 /   90 |    +0.00 |      1.7      5.1
-wgif_detail                   5.11 |    8.4 /   21    4.4 /   72    4.4 /   72    3.3 /   90 |    -0.03 |      3.5     11.3
-gdgif_detail                  5.32 |    8.7 /   21    4.2 /   72    4.2 /   72    4.2 /   90 |    -0.03 |      4.5     18.9
-adaptive_gdgif_base+clahe     5.76 |    3.1 /   30    6.6 /   67    6.6 /   67    6.8 /   89 |    +0.21 |    959.8   2874.5
-adaptive_agcwd+clahe          6.02 |    5.3 /   27    6.4 /   68    6.4 /   69    6.0 /   89 |    +0.11 |    848.3   2262.6
-adaptive_clahe                6.28 |    3.8 /   28    6.9 /   66    6.9 /   67    7.5 /   89 |    +0.19 |    841.0   2327.5
-gdgif_base+clahe              6.62 |    7.2 /   23    6.7 /   68    6.8 /   68    5.7 /   89 |    +0.01 |      5.2     22.2
-agcwd+clahe                   7.13 |    7.5 /   23    7.3 /   67    7.3 /   68    6.5 /   89 |    +0.02 |      2.5     10.9
-fixed_clahe                   7.44 |    7.9 /   22    7.3 /   67    7.3 /   68    7.3 /   89 |    +0.01 |      2.5     13.1
-msr                           9.06 |    4.8 /   32    9.8 /   48    9.8 /   49   11.8 /   80 |    +0.05 |      7.1     18.8
-msr+clahe                     9.53 |    6.5 /   24   10.3 /   45   10.3 /   46   10.9 /   82 |    +0.01 |      8.0     22.7
-```
 
-## Algorithms
- 
-All enhancers are classes in `include/trace/enhance.hpp` (and `adaptive_clahe.hpp`). Methods compared by default, defined in `benchmark.cpp`:
- 
-| Label | What it is | Cost |
-|---|---|---|
-| `original` | No enhancement (baseline) | none |
-| `fixed_clahe` | **CLAHE** (Contrast Limited Adaptive Histogram Equalization): equalizes contrast in small tiles, with a clip limit to stop noise blow-up. Fixed clip 2.0, 8x8 tiles | fast |
-| `agcwd` | **Adaptive Gamma Correction with Weighting Distribution**: picks a brightness curve from the image's histogram, mainly lifting dark images | fast |
-| `msr` | **Multi-Scale Retinex**: removes slowly varying lighting and keeps local detail (scales 8, 30, 100 px) | medium |
-| `wgif_detail` | **Weighted Guided Image Filter** detail boost: splits the image into a smooth base and a detail layer, then amplifies detail without halos around edges | medium |
-| `gdgif_detail` | **Gradient-Domain Guided Filter** detail boost: same idea with a gradient-aware filter | medium |
-| `agcwd+clahe` | AGCWD followed by CLAHE (a `Pipeline`) | fast |
-| `msr+clahe` | MSR followed by CLAHE | medium |
-| `gdgif_base+clahe` | Guided-filter base layer, then CLAHE | medium |
-| `adaptive_clahe` | **Adaptive CLAHE**: searches for the best clip limit and tile size by maximizing the visibility score | **slow** |
-| `adaptive_agcwd+clahe` | Adaptive CLAHE after AGCWD | **slow** |
-| `adaptive_gdgif_base+clahe` | Adaptive CLAHE after the guided-filter base | **slow** |
  
 Notes:
  
@@ -197,6 +159,20 @@ python3 scripts/visibility_report.py --csv results/latency_people_fast.csv
 - `pass_10pct/`: enhanced, and the score rose by at least 10%.
 
 Each person has their own JPG (`<image>_person<N>.jpg`): the whole image before and after with the target boxed, the visibility scores, and a close-up. Images are never combined into a montage. A photo with several scored people has one JPG per person, because each person gets their own CLAHE setting, and those JPGs can be in different folders. `frames/<image>.jpg` shows which person is which number, and `people.csv` lists everyone with the path of their JPG.
+
+Each person's JPG shows the image size and the target's size in pixels and as a percentage of the image. `frames/` lists the same sizes above each photo. `people.csv` has all the pixel counts, at the gray image's resolution (before the fast metric shrinks its window):
+
+| Column | Pixels in |
+|---|---|
+| `image_px` | the gray image, without `--frame` padding |
+| `target_px` | the target's box |
+| `gap_px` | the ignored gap around the box |
+| `ring_px` | the whole background ring (`ring_counted_px` + `ring_masked_px`) |
+| `ring_counted_px` | the part of the ring scored as background |
+| `ring_masked_px` | the part of the ring skipped because of other detected people |
+| `ring_padding_px` | the part of `ring_px` that is mirrored `--frame` padding, not real scenery (usually 0) |
+
+`region_examples/` has one small and one large target for each outcome, each in its own file, with the box, gap, ring and masked-out people drawn and labelled with their pixel counts. "Small" and "large" come from the smallest and largest third of that outcome's targets. The script prefers examples with some masking and a ring that isn't cut off, so they aren't always the very smallest or largest. The masked-out people come from `--boxes` (default `images/boxes.csv`). It must list the same scored people as the results, or the report stops before deleting anything.
 
 The folders don't use the starting score. Each JPG and `people.csv` also say whether the person met the requirement above, so an already-visible person can be in `fail_10pct/` or `pass_through/` and still meet it. Use the same `--frame` as the `latency` run (default `1440x1080`, or `none`): padding moves the CLAHE tiles, which changes the "after" image. Each run replaces the JPGs in these folders.
 
