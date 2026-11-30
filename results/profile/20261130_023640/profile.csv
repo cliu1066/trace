@@ -1,0 +1,308 @@
+section,workload,variant,stage,bytes,n,mean_ms,p50_ms,p95_ms,p99_ms,max_ms
+1_frames,empty kernel,-,launch+sync,0,200,0.0390307,0.040066,0.045538,0.048706,0.054371
+1_frames,window fast (float),pageable+copy,cpu write,298656,200,0.0300183,0.029858,0.030049,0.030817,0.044738
+1_frames,window fast (float),pageable+copy,upload,298656,200,0.0885806,0.071971,0.210376,0.217416,0.220009
+1_frames,window fast (float),pageable+copy,gpu read,298656,200,0.0328466,0.020128,0.144832,0.152736,0.161472
+1_frames,window fast (float),pageable+copy,gpu write,298656,200,0.0150491,0.01472,0.0176,0.020224,0.024928
+1_frames,window fast (float),pageable+copy,launch+sync,298656,200,0.0466907,0.048009,0.055076,0.061924,0.075204
+1_frames,window fast (float),pageable+copy,download,298656,200,0.077292,0.077187,0.079747,0.087235,0.089891
+1_frames,window fast (float),pageable+copy,cpu read,298656,200,0.0273369,0.027521,0.028642,0.030977,0.031073
+1_frames,window fast (float),pageable+copy,total,298656,200,0.317814,0.290956,0.432816,0.441426,0.448306
+1_frames,window fast (float),pinned+copy,cpu write,298656,200,0.0241451,0.023969,0.024097,0.024417,0.048994
+1_frames,window fast (float),pinned+copy,upload,298656,200,0.04862,0.04829,0.051106,0.054818,0.084771
+1_frames,window fast (float),pinned+copy,gpu read,298656,200,0.0240072,0.020608,0.022272,0.1728,0.17568
+1_frames,window fast (float),pinned+copy,gpu write,298656,200,0.0142955,0.01456,0.017088,0.018144,0.0272
+1_frames,window fast (float),pinned+copy,launch+sync,298656,200,0.0624325,0.048707,0.185449,0.187239,0.190505
+1_frames,window fast (float),pinned+copy,download,298656,200,0.0397235,0.03933,0.043361,0.046434,0.05917
+1_frames,window fast (float),pinned+copy,cpu read,298656,200,0.0306336,0.029922,0.033185,0.033922,0.045698
+1_frames,window fast (float),pinned+copy,total,298656,200,0.243857,0.226441,0.359886,0.388464,0.404336
+1_frames,window fast (float),mapped,cpu write,298656,200,0.0240379,0.023937,0.024065,0.024513,0.035073
+1_frames,window fast (float),mapped,upload,298656,200,7.888e-05,6.4e-05,0.000128,0.000128,0.000128
+1_frames,window fast (float),mapped,gpu read,298656,200,0.03168,0.03168,0.03328,0.03392,0.034624
+1_frames,window fast (float),mapped,gpu write,298656,200,0.0170525,0.01664,0.019392,0.019808,0.030784
+1_frames,window fast (float),mapped,launch+sync,298656,200,0.0459103,0.046308,0.051012,0.054116,0.071813
+1_frames,window fast (float),mapped,download,298656,200,0.00010609,9.6e-05,0.000128,0.000129,0.00016
+1_frames,window fast (float),mapped,cpu read,298656,200,0.0297278,0.029953,0.033153,0.033858,0.038274
+1_frames,window fast (float),mapped,total,298656,200,0.148593,0.149126,0.156166,0.159845,0.17716
+1_frames,window fast (float),managed,cpu write,298656,200,0.0241192,0.024129,0.024225,0.024353,0.024353
+1_frames,window fast (float),managed,upload,298656,200,8.064e-05,6.4e-05,9.6e-05,0.000128,0.000128
+1_frames,window fast (float),managed,gpu read,298656,200,0.0476558,0.04736,0.051168,0.052032,0.062112
+1_frames,window fast (float),managed,gpu write,298656,200,0.0304344,0.02992,0.034176,0.036704,0.04256
+1_frames,window fast (float),managed,launch+sync,298656,200,0.120413,0.120009,0.127656,0.134889,0.142185
+1_frames,window fast (float),managed,download,298656,200,0.00012145,0.000128,0.000128,0.00016,0.00016
+1_frames,window fast (float),managed,cpu read,298656,200,0.0311935,0.031841,0.032225,0.032385,0.032514
+1_frames,window fast (float),managed,total,298656,200,0.254018,0.25329,0.26369,0.268139,0.296012
+1_frames,window reference (float),pageable+copy,cpu write,523752,200,0.0455082,0.045218,0.045922,0.04733,0.065859
+1_frames,window reference (float),pageable+copy,upload,523752,200,0.218225,0.217929,0.232553,0.23665,0.28878
+1_frames,window reference (float),pageable+copy,gpu read,523752,200,0.0269426,0.026656,0.02912,0.030592,0.039744
+1_frames,window reference (float),pageable+copy,gpu write,523752,200,0.0202309,0.020672,0.02256,0.025728,0.043712
+1_frames,window reference (float),pageable+copy,launch+sync,523752,200,0.0501762,0.050788,0.057188,0.066757,0.071556
+1_frames,window reference (float),pageable+copy,download,523752,200,0.110532,0.109796,0.115781,0.123588,0.125829
+1_frames,window reference (float),pageable+copy,cpu read,523752,200,0.0436368,0.04349,0.046561,0.047234,0.06029
+1_frames,window reference (float),pageable+copy,total,523752,200,0.515252,0.51522,0.532565,0.543797,0.592984
+1_frames,window reference (float),pinned+copy,cpu write,523752,200,0.0409007,0.040578,0.040866,0.055619,0.05725
+1_frames,window reference (float),pinned+copy,upload,523752,200,0.0582719,0.057891,0.061667,0.063138,0.066723
+1_frames,window reference (float),pinned+copy,gpu read,523752,200,0.03692,0.02448,0.138976,0.144768,0.152224
+1_frames,window reference (float),pinned+copy,gpu write,523752,200,0.0204758,0.020768,0.023296,0.025056,0.02592
+1_frames,window reference (float),pinned+copy,launch+sync,523752,200,0.0541036,0.051304,0.05818,0.186121,0.191337
+1_frames,window reference (float),pinned+copy,download,523752,200,0.0508062,0.05037,0.054691,0.061315,0.067203
+1_frames,window reference (float),pinned+copy,cpu read,523752,200,0.0506548,0.049922,0.052866,0.064515,0.071619
+1_frames,window reference (float),pinned+copy,total,523752,200,0.312133,0.297324,0.412721,0.422801,0.431922
+1_frames,window reference (float),mapped,cpu write,523752,200,0.0405552,0.040418,0.040641,0.040866,0.053666
+1_frames,window reference (float),mapped,upload,523752,200,8.56e-05,9.6e-05,0.000128,0.000128,0.00016
+1_frames,window reference (float),mapped,gpu read,523752,200,0.0424518,0.042368,0.044032,0.045248,0.056704
+1_frames,window reference (float),mapped,gpu write,523752,200,0.0220538,0.02208,0.023584,0.025568,0.029408
+1_frames,window reference (float),mapped,launch+sync,523752,200,0.0501666,0.049637,0.05578,0.059812,0.068261
+1_frames,window reference (float),mapped,download,523752,200,0.00011136,9.6e-05,0.000128,0.00016,0.00016
+1_frames,window reference (float),mapped,cpu read,523752,200,0.0500505,0.050018,0.052002,0.060867,0.072707
+1_frames,window reference (float),mapped,total,523752,200,0.205475,0.204743,0.213033,0.222728,0.22529
+1_frames,window reference (float),managed,cpu write,523752,200,0.0407678,0.040641,0.040898,0.041762,0.054114
+1_frames,window reference (float),managed,upload,523752,200,8.3525e-05,9.6e-05,0.000128,0.000128,0.00016
+1_frames,window reference (float),managed,gpu read,523752,200,0.0580232,0.05776,0.061792,0.063136,0.068544
+1_frames,window reference (float),managed,gpu write,523752,200,0.0347821,0.034816,0.0392,0.041568,0.04368
+1_frames,window reference (float),managed,launch+sync,523752,200,0.12662,0.12676,0.133512,0.142697,0.154602
+1_frames,window reference (float),managed,download,523752,200,0.00012081,0.000128,0.000129,0.00016,0.00016
+1_frames,window reference (float),managed,cpu read,523752,200,0.050642,0.050882,0.05133,0.062435,0.065507
+1_frames,window reference (float),managed,total,523752,200,0.311039,0.310381,0.324653,0.336461,0.343245
+1_frames,camera frame (8-bit),pageable+copy,cpu write,1555200,200,0.149464,0.149702,0.152102,0.167431,0.171591
+1_frames,camera frame (8-bit),pageable+copy,upload,1555200,200,0.214289,0.212776,0.228201,0.238026,0.24177
+1_frames,camera frame (8-bit),pageable+copy,gpu read,1555200,200,0.0405253,0.040064,0.044,0.051776,0.05248
+1_frames,camera frame (8-bit),pageable+copy,gpu write,1555200,200,0.0301387,0.02944,0.032416,0.041568,0.054944
+1_frames,camera frame (8-bit),pageable+copy,launch+sync,1555200,200,0.0533258,0.053285,0.058565,0.065349,0.070662
+1_frames,camera frame (8-bit),pageable+copy,download,1555200,200,0.274959,0.273995,0.285675,0.291179,0.298668
+1_frames,camera frame (8-bit),pageable+copy,cpu read,1555200,200,0.118386,0.117957,0.122021,0.133638,0.13847
+1_frames,camera frame (8-bit),pageable+copy,total,1555200,200,0.881088,0.879362,0.902661,0.92682,0.968263
+1_frames,camera frame (8-bit),pinned+copy,cpu write,1555200,200,0.125283,0.124901,0.126757,0.138534,0.141126
+1_frames,camera frame (8-bit),pinned+copy,upload,1555200,200,0.100304,0.099844,0.103588,0.105828,0.118789
+1_frames,camera frame (8-bit),pinned+copy,gpu read,1555200,200,0.0362035,0.035776,0.03888,0.041792,0.04288
+1_frames,camera frame (8-bit),pinned+copy,gpu write,1555200,200,0.0299682,0.029312,0.035136,0.036256,0.042272
+1_frames,camera frame (8-bit),pinned+copy,launch+sync,1555200,200,0.0520066,0.049924,0.05383,0.062821,0.352529
+1_frames,camera frame (8-bit),pinned+copy,download,1555200,200,0.0872377,0.086468,0.091044,0.095844,0.10042
+1_frames,camera frame (8-bit),pinned+copy,cpu read,1555200,200,0.13848,0.137733,0.141445,0.150278,0.150886
+1_frames,camera frame (8-bit),pinned+copy,total,1555200,200,0.569482,0.565879,0.582295,0.591639,0.873123
+1_frames,camera frame (8-bit),mapped,cpu write,1555200,200,0.124026,0.123397,0.125413,0.140742,0.148294
+1_frames,camera frame (8-bit),mapped,upload,1555200,200,0.000103205,9.6e-05,0.00016,0.00016,0.000192
+1_frames,camera frame (8-bit),mapped,gpu read,1555200,200,0.0687246,0.068512,0.07152,0.073248,0.073408
+1_frames,camera frame (8-bit),mapped,gpu write,1555200,200,0.0320058,0.031616,0.034976,0.035744,0.044576
+1_frames,camera frame (8-bit),mapped,launch+sync,1555200,200,0.0508122,0.050534,0.053189,0.057349,0.060838
+1_frames,camera frame (8-bit),mapped,download,1555200,200,0.000143215,0.00016,0.00016,0.000161,0.000192
+1_frames,camera frame (8-bit),mapped,cpu read,1555200,200,0.137867,0.137733,0.139685,0.148198,0.152454
+1_frames,camera frame (8-bit),mapped,total,1555200,200,0.413683,0.412335,0.424433,0.437458,0.440562
+1_frames,camera frame (8-bit),managed,cpu write,1555200,200,0.125269,0.124837,0.127141,0.136965,0.139142
+1_frames,camera frame (8-bit),managed,upload,1555200,200,0.00010016,9.6e-05,0.000128,0.00016,0.000192
+1_frames,camera frame (8-bit),managed,gpu read,1555200,200,0.103625,0.103424,0.106496,0.109216,0.112128
+1_frames,camera frame (8-bit),managed,gpu write,1555200,200,0.0602822,0.059648,0.063328,0.070496,0.075456
+1_frames,camera frame (8-bit),managed,launch+sync,1555200,200,0.17156,0.170894,0.177389,0.179277,0.185838
+1_frames,camera frame (8-bit),managed,download,1555200,200,0.000151045,0.00016,0.000161,0.000192,0.000192
+1_frames,camera frame (8-bit),managed,cpu read,1555200,200,0.138216,0.138597,0.139302,0.148582,0.154662
+1_frames,camera frame (8-bit),managed,total,1555200,200,0.599203,0.597592,0.610265,0.619991,0.62409
+1_frames,camera frame (float),pageable+copy,cpu write,6220800,200,0.724398,0.721181,0.762367,0.765694,0.766302
+1_frames,camera frame (float),pageable+copy,upload,6220800,200,0.859807,0.854689,0.890147,0.898499,0.923269
+1_frames,camera frame (float),pageable+copy,gpu read,6220800,200,0.181585,0.181408,0.184576,0.186112,0.198304
+1_frames,camera frame (float),pageable+copy,gpu write,6220800,200,0.0645446,0.064128,0.067744,0.069088,0.06928
+1_frames,camera frame (float),pageable+copy,launch+sync,6220800,200,0.0640754,0.063404,0.068333,0.079948,0.081581
+1_frames,camera frame (float),pageable+copy,download,6220800,200,0.928192,0.924517,0.949542,0.954022,0.966918
+1_frames,camera frame (float),pageable+copy,cpu read,6220800,200,0.459443,0.457234,0.481587,0.483155,0.485235
+1_frames,camera frame (float),pageable+copy,total,6220800,200,3.28204,3.284,3.31399,3.32676,3.33399
+1_frames,camera frame (float),pinned+copy,cpu write,6220800,200,0.65435,0.648282,0.678971,0.683099,0.684667
+1_frames,camera frame (float),pinned+copy,upload,6220800,200,0.268135,0.267563,0.276075,0.278251,0.278827
+1_frames,camera frame (float),pinned+copy,gpu read,6220800,200,0.158964,0.158144,0.163328,0.16736,0.171136
+1_frames,camera frame (float),pinned+copy,gpu write,6220800,200,0.062341,0.062336,0.063744,0.0648,0.065792
+1_frames,camera frame (float),pinned+copy,launch+sync,6220800,200,0.0506539,0.050379,0.05438,0.057003,0.061099
+1_frames,camera frame (float),pinned+copy,download,6220800,200,0.256344,0.256395,0.259114,0.25969,0.265931
+1_frames,camera frame (float),pinned+copy,cpu read,6220800,200,0.531789,0.531285,0.534197,0.54319,0.550934
+1_frames,camera frame (float),pinned+copy,total,6220800,200,1.98258,1.97521,2.01659,2.0219,2.02302
+1_frames,camera frame (float),mapped,cpu write,6220800,200,0.64761,0.64345,0.67257,0.676667,0.702236
+1_frames,camera frame (float),mapped,upload,6220800,200,0.00011568,0.000128,0.00016,0.000192,0.000352
+1_frames,camera frame (float),mapped,gpu read,6220800,200,0.174802,0.173568,0.18336,0.185632,0.187616
+1_frames,camera frame (float),mapped,gpu write,6220800,200,0.078911,0.078784,0.08048,0.084672,0.086176
+1_frames,camera frame (float),mapped,launch+sync,6220800,200,0.0521012,0.051724,0.055405,0.061485,0.064013
+1_frames,camera frame (float),mapped,download,6220800,200,0.00015392,0.00016,0.000192,0.000256,0.000256
+1_frames,camera frame (float),mapped,cpu read,6220800,200,0.532237,0.531125,0.543126,0.546134,0.551894
+1_frames,camera frame (float),mapped,total,6220800,200,1.48593,1.47964,1.52153,1.52809,1.54544
+1_frames,camera frame (float),managed,cpu write,6220800,200,0.646678,0.644665,0.674587,0.680027,0.684156
+1_frames,camera frame (float),managed,upload,6220800,200,0.000131685,0.000128,0.000192,0.000192,0.000352
+1_frames,camera frame (float),managed,gpu read,6220800,200,0.248008,0.2448,0.259456,0.264288,0.28528
+1_frames,camera frame (float),managed,gpu write,6220800,200,0.133867,0.128928,0.148448,0.151008,0.16784
+1_frames,camera frame (float),managed,launch+sync,6220800,200,0.258611,0.258266,0.266585,0.272891,0.300156
+1_frames,camera frame (float),managed,download,6220800,200,0.000150405,0.00016,0.000161,0.000256,0.000256
+1_frames,camera frame (float),managed,cpu read,6220800,200,0.532478,0.531317,0.543382,0.547446,0.549622
+1_frames,camera frame (float),managed,total,6220800,200,1.81992,1.81617,1.85751,1.87732,1.89899
+1_frames,camera frame (8-bit),CPU CLAHE,total,1555200,200,1.89893,1.87332,1.90711,2.25484,5.09415
+2_contrast_map,fast metric median window,CPU reference,blur,298656,200,1.83891,1.83745,1.84734,1.85374,1.86359
+2_contrast_map,fast metric median window,CPU reference,filters+rest,298656,200,42.6475,42.6359,42.719,42.9285,42.948
+2_contrast_map,fast metric median window,CPU reference,all,298656,200,44.4864,44.4734,44.5676,44.7735,44.7832
+2_contrast_map,fast metric median window,CPU fast,blur,298656,200,0.742811,0.740158,0.755134,0.760446,0.770911
+2_contrast_map,fast metric median window,CPU fast,filters+rest,298656,200,1.60705,1.61107,1.62189,1.62471,1.62838
+2_contrast_map,fast metric median window,CPU fast,all,298656,200,2.34986,2.35148,2.36195,2.36566,2.36838
+2_contrast_map,fast metric median window,GPU production call,gpu call,298656,200,1.94815,1.9364,2.18463,2.27369,2.3007
+2_contrast_map,fast metric median window,pageable+copy,fill,298656,200,0.029361,0.029281,0.029569,0.029634,0.043234
+2_contrast_map,fast metric median window,pageable+copy,upload,298656,200,0.0752251,0.075075,0.079747,0.08794,0.093316
+2_contrast_map,fast metric median window,pageable+copy,blur,298656,200,0.487666,0.487008,0.490848,0.493312,0.618432
+2_contrast_map,fast metric median window,pageable+copy,gabor,298656,200,1.34497,1.33194,1.59248,1.67462,1.6943
+2_contrast_map,fast metric median window,pageable+copy,launch+sync,298656,200,0.0282151,0.028107,0.030891,0.036324,0.041734
+2_contrast_map,fast metric median window,pageable+copy,download,298656,200,0.0815413,0.081507,0.084931,0.087684,0.090308
+2_contrast_map,fast metric median window,pageable+copy,cpu read,298656,200,0.027386,0.027041,0.030081,0.030209,0.060675
+2_contrast_map,fast metric median window,pageable+copy,gpu call,298656,200,2.01761,1.99848,2.26067,2.34195,2.36723
+2_contrast_map,fast metric median window,pageable+copy,all,298656,200,2.07436,2.05605,2.31728,2.39577,2.42349
+2_contrast_map,fast metric median window,pageable+copy,gabor memory,298656,200,0.080861,0.080544,0.084256,0.084864,0.088448
+2_contrast_map,fast metric median window,pageable+copy,gabor compute,298656,1,1.25139,1.25139,1.25139,1.25139,1.25139
+2_contrast_map,fast metric median window,pinned+copy,fill,298656,200,0.0236977,0.023617,0.023937,0.024385,0.03693
+2_contrast_map,fast metric median window,pinned+copy,upload,298656,200,0.0495155,0.049506,0.052354,0.053378,0.061859
+2_contrast_map,fast metric median window,pinned+copy,blur,298656,200,0.488936,0.485312,0.489632,0.653472,0.834976
+2_contrast_map,fast metric median window,pinned+copy,gabor,298656,200,1.34328,1.33443,1.56563,1.68378,1.73872
+2_contrast_map,fast metric median window,pinned+copy,launch+sync,298656,200,0.027417,0.0273049,0.029888,0.03192,0.033476
+2_contrast_map,fast metric median window,pinned+copy,download,298656,200,0.0424393,0.042402,0.04573,0.047618,0.048322
+2_contrast_map,fast metric median window,pinned+copy,cpu read,298656,200,0.0303659,0.030754,0.033442,0.034689,0.03485
+2_contrast_map,fast metric median window,pinned+copy,gpu call,298656,200,1.95159,1.94529,2.17663,2.28662,2.33686
+2_contrast_map,fast metric median window,pinned+copy,all,298656,200,2.00565,1.99845,2.22729,2.34349,2.39216
+2_contrast_map,fast metric median window,pinned+copy,gabor memory,298656,200,0.0789168,0.078944,0.080288,0.080736,0.08128
+2_contrast_map,fast metric median window,pinned+copy,gabor compute,298656,1,1.25549,1.25549,1.25549,1.25549,1.25549
+2_contrast_map,fast metric median window,mapped,fill,298656,200,0.0240032,0.023873,0.024033,0.024225,0.039106
+2_contrast_map,fast metric median window,mapped,upload,298656,200,7.666e-05,6.4e-05,9.7e-05,0.000129,0.00016
+2_contrast_map,fast metric median window,mapped,blur,298656,200,0.510099,0.510176,0.513696,0.514912,0.515488
+2_contrast_map,fast metric median window,mapped,gabor,298656,200,1.34727,1.32864,1.60224,1.73664,1.76768
+2_contrast_map,fast metric median window,mapped,launch+sync,298656,200,0.0276785,0.027626,0.02977,0.0307581,0.037672
+2_contrast_map,fast metric median window,mapped,download,298656,200,0.00011152,9.6e-05,0.000128,0.000128,0.00016
+2_contrast_map,fast metric median window,mapped,cpu read,298656,200,0.0274873,0.025889,0.03101,0.033506,0.035458
+2_contrast_map,fast metric median window,mapped,gpu call,298656,200,1.88524,1.86577,2.14037,2.27404,2.30003
+2_contrast_map,fast metric median window,mapped,all,298656,200,1.93673,1.91537,2.19423,2.32396,2.34972
+2_contrast_map,fast metric median window,mapped,gabor memory,298656,200,0.0997131,0.099552,0.102176,0.103104,0.103648
+2_contrast_map,fast metric median window,mapped,gabor compute,298656,1,1.22909,1.22909,1.22909,1.22909,1.22909
+2_contrast_map,fast metric median window,managed,fill,298656,200,0.0239987,0.023937,0.024129,0.024289,0.033089
+2_contrast_map,fast metric median window,managed,upload,298656,200,9.3445e-05,9.6e-05,0.000128,0.000128,0.000192
+2_contrast_map,fast metric median window,managed,blur,298656,200,0.499262,0.499072,0.50288,0.505632,0.510944
+2_contrast_map,fast metric median window,managed,gabor,298656,200,1.29838,1.29434,1.45613,1.54826,1.60483
+2_contrast_map,fast metric median window,managed,launch+sync,298656,200,0.0699962,0.06964,0.074639,0.077511,0.085991
+2_contrast_map,fast metric median window,managed,download,298656,200,0.000121445,0.000128,0.00016,0.00016,0.000161
+2_contrast_map,fast metric median window,managed,cpu read,298656,200,0.0299413,0.029857,0.031361,0.031586,0.037794
+2_contrast_map,fast metric median window,managed,gpu call,298656,200,1.86786,1.86334,2.026,2.12472,2.18082
+2_contrast_map,fast metric median window,managed,all,298656,200,1.9218,1.91553,2.07874,2.17839,2.23234
+2_contrast_map,fast metric median window,managed,gabor memory,298656,200,0.111905,0.111296,0.115392,0.117056,0.125408
+2_contrast_map,fast metric median window,managed,gabor compute,298656,1,1.18304,1.18304,1.18304,1.18304,1.18304
+2_contrast_map,reference metric median window,CPU reference,blur,523752,200,3.80008,3.79865,3.81189,3.82546,4.09162
+2_contrast_map,reference metric median window,CPU reference,filters+rest,523752,200,61.7877,61.7765,61.8997,62.086,62.1438
+2_contrast_map,reference metric median window,CPU reference,all,523752,200,65.5878,65.5748,65.7042,65.8935,65.9395
+2_contrast_map,reference metric median window,CPU fast,blur,523752,200,1.29887,1.29551,1.31068,1.31317,1.32642
+2_contrast_map,reference metric median window,CPU fast,filters+rest,523752,200,2.73618,2.73582,2.74862,2.77041,2.81131
+2_contrast_map,reference metric median window,CPU fast,all,523752,200,4.03506,4.03353,4.04518,4.0809,4.10554
+2_contrast_map,reference metric median window,GPU production call,gpu call,523752,200,3.72245,3.76597,4.08096,4.12282,4.18727
+2_contrast_map,reference metric median window,pageable+copy,fill,523752,200,0.0433727,0.043041,0.04381,0.055651,0.060482
+2_contrast_map,reference metric median window,pageable+copy,upload,523752,200,0.103248,0.102596,0.108196,0.117765,0.119525
+2_contrast_map,reference metric median window,pageable+copy,blur,523752,200,0.784149,0.784032,0.78784,0.790048,0.797216
+2_contrast_map,reference metric median window,pageable+copy,gabor,523752,200,2.6347,2.62474,3.06019,3.13139,3.2025
+2_contrast_map,reference metric median window,pageable+copy,launch+sync,523752,200,0.0280346,0.027966,0.0302679,0.0315011,0.032164
+2_contrast_map,reference metric median window,pageable+copy,download,523752,200,0.11163,0.111172,0.115364,0.123173,0.124965
+2_contrast_map,reference metric median window,pageable+copy,cpu read,523752,200,0.0384091,0.038177,0.038273,0.038594,0.069378
+2_contrast_map,reference metric median window,pageable+copy,gpu call,523752,200,3.66176,3.65566,4.08374,4.15328,4.2242
+2_contrast_map,reference metric median window,pageable+copy,all,523752,200,3.74354,3.73672,4.16484,4.23441,4.305
+2_contrast_map,reference metric median window,pageable+copy,gabor memory,523752,200,0.128221,0.127904,0.131456,0.132256,0.139712
+2_contrast_map,reference metric median window,pageable+copy,gabor compute,523752,1,2.49683,2.49683,2.49683,2.49683,2.49683
+2_contrast_map,reference metric median window,pinned+copy,fill,523752,200,0.038632,0.03853,0.039586,0.042753,0.044898
+2_contrast_map,reference metric median window,pinned+copy,upload,523752,200,0.0575199,0.057539,0.059842,0.061059,0.065155
+2_contrast_map,reference metric median window,pinned+copy,blur,523752,200,0.780824,0.780448,0.784928,0.7904,0.791776
+2_contrast_map,reference metric median window,pinned+copy,gabor,523752,200,2.61346,2.59712,3.09459,3.14298,3.18272
+2_contrast_map,reference metric median window,pinned+copy,launch+sync,523752,200,0.0267475,0.0266381,0.028914,0.0300559,0.0309369
+2_contrast_map,reference metric median window,pinned+copy,download,523752,200,0.0497578,0.04957,0.052866,0.055042,0.058754
+2_contrast_map,reference metric median window,pinned+copy,cpu read,523752,200,0.0477132,0.045346,0.05213,0.052802,0.061827
+2_contrast_map,reference metric median window,pinned+copy,gpu call,523752,200,3.52831,3.50935,4.00592,4.0591,4.09437
+2_contrast_map,reference metric median window,pinned+copy,all,523752,200,3.61465,3.59454,4.09373,4.14733,4.18128
+2_contrast_map,reference metric median window,pinned+copy,gabor memory,523752,200,0.127583,0.127488,0.12928,0.130272,0.131968
+2_contrast_map,reference metric median window,pinned+copy,gabor compute,523752,1,2.46963,2.46963,2.46963,2.46963,2.46963
+2_contrast_map,reference metric median window,mapped,fill,523752,200,0.0387021,0.038274,0.04013,0.050626,0.052706
+2_contrast_map,reference metric median window,mapped,upload,523752,200,6.688e-05,6.4e-05,9.6e-05,0.000128,0.000128
+2_contrast_map,reference metric median window,mapped,blur,523752,200,0.823417,0.823296,0.827104,0.827936,0.82944
+2_contrast_map,reference metric median window,mapped,gabor,523752,200,2.61034,2.58989,3.09482,3.13872,3.18502
+2_contrast_map,reference metric median window,mapped,launch+sync,523752,200,0.0279849,0.0279051,0.029989,0.0308379,0.031265
+2_contrast_map,reference metric median window,mapped,download,523752,200,0.000109455,9.6e-05,0.000128,0.00016,0.00016
+2_contrast_map,reference metric median window,mapped,cpu read,523752,200,0.0463521,0.045026,0.050402,0.05133,0.051714
+2_contrast_map,reference metric median window,mapped,gpu call,523752,200,3.46191,3.43956,3.94624,3.99062,4.03561
+2_contrast_map,reference metric median window,mapped,all,523752,200,3.54697,3.52286,4.03337,4.07411,4.11856
+2_contrast_map,reference metric median window,mapped,gabor memory,523752,200,0.158328,0.158336,0.159968,0.16048,0.160672
+2_contrast_map,reference metric median window,mapped,gabor compute,523752,1,2.43155,2.43155,2.43155,2.43155,2.43155
+2_contrast_map,reference metric median window,managed,fill,523752,200,0.0388076,0.038593,0.039938,0.043778,0.052194
+2_contrast_map,reference metric median window,managed,upload,523752,200,9.9205e-05,9.6e-05,0.000128,0.00016,0.00016
+2_contrast_map,reference metric median window,managed,blur,523752,200,0.799382,0.798976,0.803392,0.81168,0.816096
+2_contrast_map,reference metric median window,managed,gabor,523752,200,2.38428,2.36704,2.79389,2.94522,2.996
+2_contrast_map,reference metric median window,managed,launch+sync,523752,200,0.0756102,0.074502,0.081073,0.0831571,0.0927369
+2_contrast_map,reference metric median window,managed,download,523752,200,0.00012944,0.000128,0.00016,0.000192,0.000192
+2_contrast_map,reference metric median window,managed,cpu read,523752,200,0.0490896,0.049281,0.05053,0.053442,0.060451
+2_contrast_map,reference metric median window,managed,gpu call,523752,200,3.2595,3.24003,3.67026,3.82633,3.867
+2_contrast_map,reference metric median window,managed,all,523752,200,3.3474,3.3281,3.76076,3.9151,3.95542
+2_contrast_map,reference metric median window,managed,gabor memory,523752,200,0.163819,0.1632,0.168512,0.169792,0.170784
+2_contrast_map,reference metric median window,managed,gabor compute,523752,1,2.20384,2.20384,2.20384,2.20384,2.20384
+2_contrast_map,reference metric p90 window,CPU reference,blur,1426880,200,10.4676,10.4678,10.5146,10.5337,10.7801
+2_contrast_map,reference metric p90 window,CPU reference,filters+rest,1426880,200,140.144,140.14,140.285,140.377,140.574
+2_contrast_map,reference metric p90 window,CPU reference,all,1426880,200,150.612,150.603,150.74,150.898,151.032
+2_contrast_map,reference metric p90 window,CPU fast,blur,1426880,200,4.04248,4.03756,4.07257,4.09257,4.55416
+2_contrast_map,reference metric p90 window,CPU fast,filters+rest,1426880,200,7.13368,7.13596,7.19304,7.23686,7.2573
+2_contrast_map,reference metric p90 window,CPU fast,all,1426880,200,11.1762,11.1741,11.2308,11.2774,11.3439
+2_contrast_map,reference metric p90 window,GPU production call,gpu call,1426880,200,11.1372,11.282,11.9672,12.1595,12.763
+2_contrast_map,reference metric p90 window,pageable+copy,fill,1426880,200,0.140798,0.139877,0.146214,0.15831,0.168615
+2_contrast_map,reference metric p90 window,pageable+copy,upload,1426880,200,0.203763,0.203975,0.20916,0.21732,0.229033
+2_contrast_map,reference metric p90 window,pageable+copy,blur,1426880,200,2.00317,2.00282,2.0071,2.01011,2.01856
+2_contrast_map,reference metric p90 window,pageable+copy,gabor,1426880,200,8.72413,8.8176,9.58374,9.78067,9.83642
+2_contrast_map,reference metric p90 window,pageable+copy,launch+sync,1426880,200,0.0324531,0.0322999,0.0348817,0.0380835,0.041696
+2_contrast_map,reference metric p90 window,pageable+copy,download,1426880,200,0.25748,0.256458,0.268203,0.270859,0.274474
+2_contrast_map,reference metric p90 window,pageable+copy,cpu read,1426880,200,0.109426,0.108901,0.113413,0.125092,0.126021
+2_contrast_map,reference metric p90 window,pageable+copy,gpu call,1426880,200,11.221,11.3112,12.0836,12.28,12.3285
+2_contrast_map,reference metric p90 window,pageable+copy,all,1426880,200,11.4712,11.5582,12.3294,12.5299,12.5706
+2_contrast_map,reference metric p90 window,pageable+copy,gabor memory,1426880,200,0.352579,0.352672,0.354592,0.355008,0.355424
+2_contrast_map,reference metric p90 window,pageable+copy,gabor compute,1426880,1,8.46493,8.46493,8.46493,8.46493,8.46493
+2_contrast_map,reference metric p90 window,pinned+copy,fill,1426880,200,0.114577,0.113508,0.121765,0.131397,0.135077
+2_contrast_map,reference metric p90 window,pinned+copy,upload,1426880,200,0.0962608,0.095716,0.101188,0.10938,0.109956
+2_contrast_map,reference metric p90 window,pinned+copy,blur,1426880,200,1.99957,1.99933,2.00317,2.00534,2.01338
+2_contrast_map,reference metric p90 window,pinned+copy,gabor,1426880,200,8.74736,8.83619,9.63251,9.78998,9.908
+2_contrast_map,reference metric p90 window,pinned+copy,launch+sync,1426880,200,0.0301049,0.0299133,0.032423,0.0338852,0.0368056
+2_contrast_map,reference metric p90 window,pinned+copy,download,1426880,200,0.085935,0.085219,0.088932,0.097444,0.103812
+2_contrast_map,reference metric p90 window,pinned+copy,cpu read,1426880,200,0.126797,0.126245,0.130309,0.13895,0.140485
+2_contrast_map,reference metric p90 window,pinned+copy,gpu call,1426880,200,10.9592,11.061,11.8396,12.0062,12.1162
+2_contrast_map,reference metric p90 window,pinned+copy,all,1426880,200,11.2006,11.2965,12.0795,12.239,12.3578
+2_contrast_map,reference metric p90 window,pinned+copy,gabor memory,1426880,200,0.354132,0.353856,0.357664,0.358272,0.359392
+2_contrast_map,reference metric p90 window,pinned+copy,gabor compute,1426880,1,8.48234,8.48234,8.48234,8.48234,8.48234
+2_contrast_map,reference metric p90 window,mapped,fill,1426880,200,0.114307,0.113252,0.122981,0.127236,0.133638
+2_contrast_map,reference metric p90 window,mapped,upload,1426880,200,7.6805e-05,6.4e-05,9.6e-05,0.000128,0.00016
+2_contrast_map,reference metric p90 window,mapped,blur,1426880,200,2.03621,2.03635,2.03971,2.04189,2.04333
+2_contrast_map,reference metric p90 window,mapped,gabor,1426880,200,8.92155,8.98698,9.75747,9.90205,9.98493
+2_contrast_map,reference metric p90 window,mapped,launch+sync,1426880,200,0.032749,0.0323933,0.0358572,0.0392011,0.0458409
+2_contrast_map,reference metric p90 window,mapped,download,1426880,200,0.00011569,0.000128,0.00016,0.00016,0.000288
+2_contrast_map,reference metric p90 window,mapped,cpu read,1426880,200,0.124438,0.124325,0.129061,0.136997,0.141286
+2_contrast_map,reference metric p90 window,mapped,gpu call,1426880,200,10.9907,11.0517,11.833,11.9725,12.0523
+2_contrast_map,reference metric p90 window,mapped,all,1426880,200,11.2294,11.2974,12.0822,12.2096,12.285
+2_contrast_map,reference metric p90 window,mapped,gabor memory,1426880,200,0.407473,0.407328,0.410144,0.41088,0.412768
+2_contrast_map,reference metric p90 window,mapped,gabor compute,1426880,1,8.57965,8.57965,8.57965,8.57965,8.57965
+2_contrast_map,reference metric p90 window,managed,fill,1426880,200,0.117164,0.115876,0.126245,0.129861,0.131461
+2_contrast_map,reference metric p90 window,managed,upload,1426880,200,0.00010593,9.6e-05,0.00016,0.00016,0.000192
+2_contrast_map,reference metric p90 window,managed,blur,1426880,200,2.0347,2.03386,2.0431,2.0479,2.05491
+2_contrast_map,reference metric p90 window,managed,gabor,1426880,200,8.70565,8.82598,9.53482,9.72461,9.74102
+2_contrast_map,reference metric p90 window,managed,launch+sync,1426880,200,0.0982472,0.0973085,0.103008,0.108046,0.182688
+2_contrast_map,reference metric p90 window,managed,download,1426880,200,0.00014112,0.000128,0.000192,0.000224,0.000288
+2_contrast_map,reference metric p90 window,managed,cpu read,1426880,200,0.126585,0.12682,0.127557,0.137957,0.139717
+2_contrast_map,reference metric p90 window,managed,gpu call,1426880,200,10.8388,10.9604,11.6717,11.8596,11.8715
+2_contrast_map,reference metric p90 window,managed,all,1426880,200,11.0826,11.2062,11.9147,12.1105,12.1145
+2_contrast_map,reference metric p90 window,managed,gabor memory,1426880,200,0.386688,0.386016,0.393376,0.396736,0.410144
+2_contrast_map,reference metric p90 window,managed,gabor compute,1426880,1,8.43997,8.43997,8.43997,8.43997,8.43997
+3_metric_call,back to back,CPU reference,contrast map,0,200,84.3467,63.8927,209.522,421.275,421.433
+3_metric_call,back to back,CPU reference,rest (CPU),0,200,1.76799,1.07505,4.97469,13.259,13.2923
+3_metric_call,back to back,CPU reference,total,0,200,86.1147,65.3445,214.391,434.538,434.684
+3_metric_call,back to back,CPU fast,contrast map,0,200,2.15425,2.43689,2.70561,2.72698,2.73716
+3_metric_call,back to back,CPU fast,rest (CPU),0,200,1.56309,1.51737,4.05513,5.23322,5.24017
+3_metric_call,back to back,CPU fast,total,0,200,3.71734,3.42196,6.64829,6.80026,6.84228
+3_metric_call,back to back,GPU reference,contrast map,0,200,6.11089,3.81589,21.0358,37.6031,39.305
+3_metric_call,back to back,GPU reference,rest (CPU),0,200,1.70413,1.06263,4.89212,12.5736,12.6248
+3_metric_call,back to back,GPU reference,total,0,200,7.81502,5.00096,25.9279,50.1659,51.9298
+3_metric_call,back to back,GPU fast,contrast map,0,200,1.74882,1.88833,2.38249,2.56442,2.75556
+3_metric_call,back to back,GPU fast,rest (CPU),0,200,1.57886,1.49308,4.10435,5.27508,5.33019
+3_metric_call,back to back,GPU fast,total,0,200,3.32768,3.24307,6.38792,6.66889,6.74525
+3_metric_call,30 Hz,CPU reference,contrast map,0,200,84.3332,64.0418,209.768,420.453,421.155
+3_metric_call,30 Hz,CPU reference,rest (CPU),0,200,1.77029,1.08391,4.90649,13.1996,13.2438
+3_metric_call,30 Hz,CPU reference,total,0,200,86.1035,65.4839,214.674,433.623,434.34
+3_metric_call,30 Hz,CPU fast,contrast map,0,200,2.1573,2.43897,2.70183,2.72621,2.7353
+3_metric_call,30 Hz,CPU fast,rest (CPU),0,200,1.56894,1.51955,4.06847,5.29758,5.37966
+3_metric_call,30 Hz,CPU fast,total,0,200,3.72624,3.42214,6.74998,6.79984,6.95553
+3_metric_call,30 Hz,GPU reference,contrast map,0,200,6.40469,4.28365,21.2428,38.637,39.269
+3_metric_call,30 Hz,GPU reference,rest (CPU),0,200,1.70769,1.07332,4.91817,12.5859,12.591
+3_metric_call,30 Hz,GPU reference,total,0,200,8.11238,5.35719,26.1609,51.2229,51.8484
+3_metric_call,30 Hz,GPU fast,contrast map,0,200,2.18323,2.35065,2.83739,3.046,3.1533
+3_metric_call,30 Hz,GPU fast,rest (CPU),0,200,1.58249,1.47273,4.14118,5.3273,5.34299
+3_metric_call,30 Hz,GPU fast,total,0,200,3.76573,3.65425,6.77113,7.06494,7.24331

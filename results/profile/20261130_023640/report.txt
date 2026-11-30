@@ -1,0 +1,112 @@
+GPU: Orin | CUDA runtime 13.2 | integrated (shares DRAM with the CPU) | map host memory: yes | managed memory: yes (concurrent: no)
+CPU: OpenCV 4.8.0, 6 threads | 200 iterations after 20 warm-up | 40 scenes
+all times are medians in ms
+
+==== 1. moving frames and memory access (no computation) ====
+empty kernel, launch to idle: 0.040 ms (p95 0.046): the minimum cost of any GPU call
+
+window fast (float): 0.30 MB each way
+  memory               cpu write        upload      gpu read     gpu write   launch+sync      download      cpu read         total
+  pageable+copy            0.030         0.072         0.020         0.015         0.048         0.077         0.028         0.291
+  pinned+copy              0.024         0.048         0.021         0.015         0.049         0.039         0.030         0.226
+  mapped                   0.024         0.000         0.032         0.017         0.046         0.000         0.030         0.149
+  managed                  0.024         0.000         0.047         0.030         0.120         0.000         0.032         0.253
+  bandwidth, GB/s (from the medians above)
+  pageable+copy             10.0           4.1          14.8          20.3             -           3.9          10.9
+  pinned+copy               12.5           6.2          14.5          20.5             -           7.6          10.0
+  mapped                    12.5             -           9.4          17.9             -             -          10.0
+  managed                   12.4             -           6.3          10.0             -             -           9.4
+
+window reference (float): 0.52 MB each way
+  memory               cpu write        upload      gpu read     gpu write   launch+sync      download      cpu read         total
+  pageable+copy            0.045         0.218         0.027         0.021         0.051         0.110         0.043         0.515
+  pinned+copy              0.041         0.058         0.024         0.021         0.051         0.050         0.050         0.297
+  mapped                   0.040         0.000         0.042         0.022         0.050         0.000         0.050         0.205
+  managed                  0.041         0.000         0.058         0.035         0.127         0.000         0.051         0.310
+  bandwidth, GB/s (from the medians above)
+  pageable+copy             11.6           2.4          19.6          25.3             -           4.8          12.0
+  pinned+copy               12.9           9.0          21.4          25.2             -          10.4          10.5
+  mapped                    13.0             -          12.4          23.7             -             -          10.5
+  managed                   12.9             -           9.1          15.0             -             -          10.3
+
+camera frame (8-bit): 1.56 MB each way
+  memory               cpu write        upload      gpu read     gpu write   launch+sync      download      cpu read         total
+  pageable+copy            0.150         0.213         0.040         0.029         0.053         0.274         0.118         0.879
+  pinned+copy              0.125         0.100         0.036         0.029         0.050         0.086         0.138         0.566
+  mapped                   0.123         0.000         0.069         0.032         0.051         0.000         0.138         0.412
+  managed                  0.125         0.000         0.103         0.060         0.171         0.000         0.139         0.598
+  bandwidth, GB/s (from the medians above)
+  pageable+copy             10.4           7.3          38.8          52.8             -           5.7          13.2
+  pinned+copy               12.5          15.6          43.5          53.1             -          18.0          11.3
+  mapped                    12.6             -          22.7          49.2             -             -          11.3
+  managed                   12.5             -          15.0          26.1             -             -          11.2
+
+camera frame (float): 6.22 MB each way
+  memory               cpu write        upload      gpu read     gpu write   launch+sync      download      cpu read         total
+  pageable+copy            0.721         0.855         0.181         0.064         0.063         0.925         0.457         3.284
+  pinned+copy              0.648         0.268         0.158         0.062         0.050         0.256         0.531         1.975
+  mapped                   0.643         0.000         0.174         0.079         0.052         0.000         0.531         1.480
+  managed                  0.645         0.000         0.245         0.129         0.258         0.000         0.531         1.816
+  bandwidth, GB/s (from the medians above)
+  pageable+copy              8.6           7.3          34.3          97.0             -           6.7          13.6
+  pinned+copy                9.6          23.2          39.3          99.8             -          24.3          11.7
+  mapped                     9.7             -          35.8          79.0             -             -          11.7
+  managed                    9.6             -          25.4          48.3             -             -          11.7
+
+CLAHE on the CPU, camera frame: 1.873 ms (p95 1.907). Moving CLAHE to the GPU only pays off if its
+kernels plus the 8-bit camera frame's upload, download and launch+sync take less than this.
+
+==== 2. contrast map: kernel compute vs memory vs transfers ====
+
+fast metric median window: window 244x306 (75 kpx)
+  CPU reference    blur 1.837 | filters and the rest 42.636 | all 44.473 ms (p95 44.568)
+  CPU fast         blur 0.740 | filters and the rest 1.611 | all 2.351 ms (p95 2.362)
+  GPU production   all 1.936 ms (p95 2.185)
+
+  memory                    fill        upload          blur  gabor memory gabor compute   launch+sync      download      cpu read      gpu call           all
+  pageable+copy            0.029         0.075         0.487         0.081         1.251         0.028         0.082         0.027         1.998         2.056
+  pinned+copy              0.024         0.050         0.485         0.079         1.255         0.027         0.042         0.031         1.945         1.998
+  mapped                   0.024         0.000         0.510         0.100         1.229         0.028         0.000         0.026         1.866         1.915
+  managed                  0.024         0.000         0.499         0.111         1.183         0.070         0.000         0.030         1.863         1.916
+  gpu call = upload to download; all = that plus the CPU filling the input and reading the result
+  check: max difference 0 from the production GPU call, 4.7e-05% average from the CPU: ok
+
+reference metric median window: window 314x417 (131 kpx)
+  CPU reference    blur 3.799 | filters and the rest 61.777 | all 65.575 ms (p95 65.704)
+  CPU fast         blur 1.296 | filters and the rest 2.736 | all 4.034 ms (p95 4.045)
+  GPU production   all 3.766 ms (p95 4.081)
+
+  memory                    fill        upload          blur  gabor memory gabor compute   launch+sync      download      cpu read      gpu call           all
+  pageable+copy            0.043         0.103         0.784         0.128         2.497         0.028         0.111         0.038         3.656         3.737
+  pinned+copy              0.039         0.058         0.780         0.127         2.470         0.027         0.050         0.045         3.509         3.595
+  mapped                   0.038         0.000         0.823         0.158         2.432         0.028         0.000         0.045         3.440         3.523
+  managed                  0.039         0.000         0.799         0.163         2.204         0.075         0.000         0.049         3.240         3.328
+  gpu call = upload to download; all = that plus the CPU filling the input and reading the result
+  check: max difference 0 from the production GPU call, 2e-05% average from the CPU: ok
+
+reference metric p90 window: window 520x686 (357 kpx)
+  CPU reference    blur 10.468 | filters and the rest 140.140 | all 150.603 ms (p95 150.740)
+  CPU fast         blur 4.038 | filters and the rest 7.136 | all 11.174 ms (p95 11.231)
+  GPU production   all 11.282 ms (p95 11.967)
+
+  memory                    fill        upload          blur  gabor memory gabor compute   launch+sync      download      cpu read      gpu call           all
+  pageable+copy            0.140         0.204         2.003         0.353         8.465         0.032         0.256         0.109        11.311        11.558
+  pinned+copy              0.114         0.096         1.999         0.354         8.482         0.030         0.085         0.126        11.061        11.296
+  mapped                   0.113         0.000         2.036         0.407         8.580         0.032         0.000         0.124        11.052        11.297
+  managed                  0.116         0.000         2.034         0.386         8.440         0.097         0.000         0.127        10.960        11.206
+  gpu call = upload to download; all = that plus the CPU filling the input and reading the result
+  check: max difference 0 from the production GPU call, 2.4e-05% average from the CPU: ok
+
+==== 3. whole metric calls on 40 scenes ====
+  pace           metric            contrast map    rest (CPU)         total     total p95
+  back to back   CPU reference           63.893         1.075        65.345       214.391
+  back to back   CPU fast                 2.437         1.517         3.422         6.648
+  back to back   GPU reference            3.816         1.063         5.001        25.928
+  back to back   GPU fast                 1.888         1.493         3.243         6.388
+  30 Hz          CPU reference           64.042         1.084        65.484       214.674
+  30 Hz          CPU fast                 2.439         1.520         3.422         6.750
+  30 Hz          GPU reference            4.284         1.073         5.357        26.161
+  30 Hz          GPU fast                 2.351         1.473         3.654         6.771
+  (a frame needs two of these calls: pre and post score)
+
+all stages with mean/p50/p95/p99/max: results/profile/20261130_023640/profile.csv

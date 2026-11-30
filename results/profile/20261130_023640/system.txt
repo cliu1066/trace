@@ -1,0 +1,47 @@
+date: 2026-11-30T02:36:40-07:00
+commit: af8c4f0
+max clocks: 0
+options: none
+Linux candiceliu 6.8.12-1021-tegra #1 SMP PREEMPT Thu Aug  6 21:56:04 PDT 2026 aarch64 aarch64 aarch64 GNU/Linux
+# R39 (release), REVISION: 2.1, GCID: 46758480, BOARD: generic, EABI: aarch64, DATE: Fri Aug  7 05:54:22 AM UTC 2026
+# KERNEL_VARIANT: oot
+TARGET_USERSPACE_LIB_DIR=nvidia
+TARGET_USERSPACE_LIB_DIR_PATH=usr/lib/aarch64-linux-gnu/nvidia
+NV Power Mode: MAXN_SUPER
+2
+Cuda compilation tools, release 13.2, V13.2.86
+Build cuda_13.2.r13.2/compiler.37953736_0
+--- before
+/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq: 1728000
+/sys/devices/system/cpu/cpu1/cpufreq/scaling_cur_freq: 1728000
+/sys/devices/system/cpu/cpu2/cpufreq/scaling_cur_freq: 1728000
+/sys/devices/system/cpu/cpu3/cpufreq/scaling_cur_freq: 1728000
+/sys/devices/system/cpu/cpu4/cpufreq/scaling_cur_freq: 1728000
+/sys/devices/system/cpu/cpu5/cpufreq/scaling_cur_freq: 1728000
+/sys/class/devfreq/17000000.gpu/cur_freq: 1020000000
+/sys/class/thermal/thermal_zone0/temp: 53906
+/sys/class/thermal/thermal_zone1/temp: 55281
+/sys/class/thermal/thermal_zone2/temp: n/a
+/sys/class/thermal/thermal_zone3/temp: n/a
+/sys/class/thermal/thermal_zone4/temp: n/a
+/sys/class/thermal/thermal_zone5/temp: 52968
+/sys/class/thermal/thermal_zone6/temp: 53593
+/sys/class/thermal/thermal_zone7/temp: 53312
+/sys/class/thermal/thermal_zone8/temp: 55062
+--- after
+/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq: 1728000
+/sys/devices/system/cpu/cpu1/cpufreq/scaling_cur_freq: 1728000
+/sys/devices/system/cpu/cpu2/cpufreq/scaling_cur_freq: 1728000
+/sys/devices/system/cpu/cpu3/cpufreq/scaling_cur_freq: 1728000
+/sys/devices/system/cpu/cpu4/cpufreq/scaling_cur_freq: 1728000
+/sys/devices/system/cpu/cpu5/cpufreq/scaling_cur_freq: 1728000
+/sys/class/devfreq/17000000.gpu/cur_freq: 1020000000
+/sys/class/thermal/thermal_zone0/temp: 54250
+/sys/class/thermal/thermal_zone1/temp: 55250
+/sys/class/thermal/thermal_zone2/temp: n/a
+/sys/class/thermal/thermal_zone3/temp: n/a
+/sys/class/thermal/thermal_zone4/temp: n/a
+/sys/class/thermal/thermal_zone5/temp: 53406
+/sys/class/thermal/thermal_zone6/temp: 53843
+/sys/class/thermal/thermal_zone7/temp: 53375
+/sys/class/thermal/thermal_zone8/temp: 55375

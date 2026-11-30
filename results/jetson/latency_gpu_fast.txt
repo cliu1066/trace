@@ -1,0 +1,27 @@
+
+TRACE pipeline latency: 200 scenes x 30 frames = 6000 timed frames (+60 warm-up)
+frame 1080x1440 (padded) | pacing 30 Hz | OpenCV threads 6, optimized yes
+enhancement: CLAHE, whole frame | metric: modified_csnr_fast (GPU contrast map) | control: modified_csnr_fast | pre every 1 | median box 46x114 px, metric window 118 kpx
+
+stage                          mean      p50      p95      p99      max   (ms)
+initial visibility            3.717    3.904    6.577    7.164    7.788
+contrast enhancement          1.993    1.981    2.117    2.217    2.854
+post visibility + guards      3.885    4.055    7.092    7.868    8.226
+controller update             0.001    0.000    0.001    0.002    0.002
+TOTAL                         9.596   10.009   15.585   16.987   17.866
+
+budget 20.0 ms:  mean PASS | p99 PASS | max PASS | frames over budget 0 (0.00%)
+missed 33.3 ms frame periods: 0
+
+visibility improvement (0-100 score, requirement: after >= 1.10 x before)
+first frame (start setting 2.0, 8x8) score  42.2 ->  43.5 | median gain   +0.0% | scenes >= +10%: 32/200 (16.0%)
+last frame (may be a trial setting) score  42.2 ->  46.1 | median gain   +0.0% | scenes >= +10%: 55/200 (27.5%)
+best setting found (converged)     score  42.2 ->  46.1 | median gain   +0.0% | scenes >= +10%: 56/200 (28.0%)
+pass-through: 123/200 scenes end showing the original frame (no setting beat it)
+
+split by starting score (best setting found), visible = pre score >= 50
+  needs help  (pre <   50): 52/136 reach +10% (38.2%)
+  already visible (pre >=  50): 64/64 not made worse (after >= 0.95 x before) (100.0%)
+  overall: 116/200 (58.0%)
+
+per-frame data: results/jetson/latency_gpu_fast.csv
